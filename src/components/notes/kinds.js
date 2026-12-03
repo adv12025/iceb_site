@@ -34,7 +34,7 @@ function cycleOf(item) {
   const value = (NOTE_GROUPS[item.id]?.cycle || item.cycle || "").trim().toUpperCase().replace(/[ _-]+/g, " ");
   if (/^(CT 1|CYCLE TEST 1)$/.test(value)) return "CT1";
   if (/^(CT 2|CYCLE TEST 2)$/.test(value)) return "CT2";
-  return "Other resources";
+  return "CT1"; // existing/untagged classroom material starts in CT1 by default
 }
 
 function unitOf(item) {
@@ -55,16 +55,16 @@ export function groupByCourseMaterial(items) {
     if (!units.has(unit)) units.set(unit, []);
     units.get(unit).push(item);
   }
-  const rank = cycle => ["CT1", "CT2", "Other resources"].indexOf(cycle);
-  return [...cycles.entries()]
-    .sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
-    .map(([cycle, units]) => ({
+  return ["CT1", "CT2"].map(cycle => {
+    const units = cycles.get(cycle) || new Map();
+    return {
       cycle,
       items: [...units.values()].flat(),
       units: [...units.entries()]
         .sort(([a], [b]) => (a === "Unsorted") - (b === "Unsorted") || a.localeCompare(b, undefined, { numeric: true }))
         .map(([label, unitItems]) => ({ label, items: unitItems })),
-    }));
+    };
+  });
 }
 
 export const courseSearchText = item => `${item.title || ""} ${item.type || ""} ${cycleOf(item)} ${unitOf(item)}`.toLowerCase();

@@ -1,3 +1,5 @@
+"use client";
+import { useState } from "react";
 import ItemLink from "./ItemLink";
 import { groupByCourseMaterial, groupByExam } from "./kinds";
 
@@ -9,6 +11,7 @@ const Grid = ({ items, subject }) => (
 
 /* One dropdown per kind inside a subject: "🖥️ Slides  6 ›". PYQs are further split by exam. */
 export default function TypeGroup({ group, subject, forceOpen }) {
+  const [cycle, setCycle] = useState("CT1");
   const real = group.items.filter(i => i.url);
 
   /* nothing uploaded yet: a quiet, non-expandable row */
@@ -22,6 +25,7 @@ export default function TypeGroup({ group, subject, forceOpen }) {
 
   const exams = group.kind === "pyq" ? groupByExam(real) : [];
   const courseGroups = group.kind === "slides" || group.kind === "notes" ? groupByCourseMaterial(real) : null;
+  const currentCycle = courseGroups?.find(c => c.cycle === cycle) || courseGroups?.[0];
   return (
     <details open={forceOpen || undefined} className="group/t rounded-xl border border-line bg-solid/60">
       <summary className="flex cursor-pointer items-center gap-2 px-3 py-2.5 font-medium">
@@ -31,18 +35,21 @@ export default function TypeGroup({ group, subject, forceOpen }) {
         <span className="text-mute transition group-open/t:rotate-90">›</span>
       </summary>
       <div className="grid gap-3 border-t border-line p-3">
-        {courseGroups ? courseGroups.map(cycle => (
-          <details key={cycle.cycle} open={forceOpen || undefined} className="group/c overflow-hidden rounded-xl border border-line bg-card/50">
-            <summary className="flex cursor-pointer items-center gap-2 px-3 py-2.5">
-              <span className="flex-1">
-                <b className="text-sm text-ink">{cycle.cycle}</b>
-                {cycle.cycle !== "Other resources" && <small className="ml-2 text-xs text-mute">Cycle Test {cycle.cycle.slice(-1)}</small>}
+        {courseGroups ? (
+          <div className="overflow-hidden rounded-xl border border-line bg-card/50">
+            <div className="flex flex-wrap items-center gap-2 border-b border-line bg-solid/50 px-3 py-2.5">
+              <span className="min-w-0 flex-1">
+                <b className="text-sm text-ink">{currentCycle.cycle}</b>
+                <small className="ml-2 text-xs text-mute">Cycle Test {currentCycle.cycle.slice(-1)}</small>
               </span>
-              <span className="rounded-full bg-soft px-2 py-0.5 text-xs font-bold text-accent">{cycle.items.length}</span>
-              <span className="text-mute transition group-open/c:rotate-90">›</span>
-            </summary>
-            <div className="grid gap-4 border-t border-line p-3">
-              {cycle.units.map(unit => (
+              <span className="rounded-full bg-soft px-2 py-0.5 text-xs font-bold text-accent">{currentCycle.items.length} files</span>
+              <button type="button" onClick={() => setCycle(current => current === "CT1" ? "CT2" : "CT1")}
+                className="rounded-lg border border-cyan-300/40 bg-solid px-3 py-1.5 text-xs font-bold text-accent transition hover:bg-cyan-400/10">
+                {cycle === "CT1" ? "Switch to CT2" : "Switch to CT1"}
+              </button>
+            </div>
+            <div className="grid gap-4 p-3">
+              {currentCycle.items.length ? currentCycle.units.map(unit => (
                 <section key={unit.label}>
                   <div className="mb-2 flex items-center gap-2">
                     <h4 className="text-xs font-bold uppercase tracking-widest text-mute">{unit.label}</h4>
@@ -50,10 +57,14 @@ export default function TypeGroup({ group, subject, forceOpen }) {
                   </div>
                   <Grid items={unit.items} subject={subject} />
                 </section>
-              ))}
+              )) : (
+                <div className="rounded-xl border border-dashed border-line px-4 py-5 text-center text-sm text-mute">
+                  No files in {currentCycle.cycle} yet. Upload slides or notes with {currentCycle.cycle} selected.
+                </div>
+              )}
             </div>
-          </details>
-        )) : exams.length > 1
+          </div>
+        ) : exams.length > 1
           ? exams.map(e => (
               <div key={e.label}>
                 <h4 className="mb-1.5 text-xs font-bold uppercase tracking-widest text-mute">{e.label}</h4>

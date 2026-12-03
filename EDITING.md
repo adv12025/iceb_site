@@ -85,7 +85,7 @@ Use the admin tool (`ice-b-admin-next\Admin.bat`) for announcements, notes, link
 | Live not-held/holiday declarations + secure restoration | `backend/supabase/migrations/0005_class_cancellations.sql` |
 
 ### Notes section (dropdown inside dropdown)
-Subject dropdown > one dropdown per kind (Slides, Notes, PYQs...) > files. Slides/Notes add optional CT1/CT2 sections with unit groups inside; set these on new uploads or map existing IDs in `src/data/note-groups.js`. PYQs are split by exam.
+Subject dropdown > one dropdown per kind (Slides, Notes, PYQs...) > files. Slides/Notes have switchable CT1 (default) / CT2 folders with unit groups inside. Existing untagged material starts in CT1; assign CT2 on new uploads or map existing IDs in `src/data/note-groups.js`. PYQs are split by exam.
 | What you see | File |
 |---|---|
 | One subject dropdown (name, code, count badges) | `notes/SubjectCard.jsx` |
