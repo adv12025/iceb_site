@@ -11,8 +11,9 @@ export function buildData(base, content, sheet) {
     let sub = sem.subjects.find(x => x.name === n.subject);
     if (!sub) sem.subjects.push((sub = { name: n.subject, code: n.code || "", items: [] }));
     const slot = sub.items.find(i => !i.url && i.type === n.type);
-    if (slot) Object.assign(slot, { title: n.title, url: n.url });
-    else sub.items.push({ type: n.type, title: n.title, url: n.url });
+    const item = { id: n.id, type: n.type, title: n.title, url: n.url, ...(n.cycle ? { cycle: n.cycle } : {}), ...(n.unit ? { unit: n.unit } : {}) };
+    if (slot) Object.assign(slot, item);
+    else sub.items.push(item);
   }
   return {
     announcements: [...(content.announcements || []), ...src.announcements],
@@ -65,7 +66,7 @@ export async function loadSheet(base) {
   (notes || []).filter(r => r.semester && r.subject).forEach(r => {
     const subs = sems.get(r.semester) ?? sems.set(r.semester, new Map()).get(r.semester);
     const s = subs.get(r.subject) ?? subs.set(r.subject, { name: r.subject, code: r.code, items: [] }).get(r.subject);
-    if (r.title) s.items.push({ type: (r.type || "notes").toLowerCase(), title: r.title, url: r.url });
+    if (r.title) s.items.push({ type: (r.type || "notes").toLowerCase(), title: r.title, url: r.url, cycle: r.cycle || r.ct || "", unit: r.unit || "" });
   });
   return {
     announcements: ann ? ann.filter(r => r.title).map(r => ({ date: isoDate(r.date), tag: (r.tag || "academic").toLowerCase(), pinned: /^(true|yes|1|y)$/i.test(r.pinned), title: r.title, body: r.body, link: r.link })) : base.announcements,

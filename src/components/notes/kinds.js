@@ -1,3 +1,5 @@
+import { NOTE_GROUPS } from "@/data/note-groups";
+
 /* Everything about WHAT KINDS of material exist (slides, notes, PYQs...) lives here.
    To add a new kind: add one line to KINDS. Unknown types from the admin or Sheet still work (shown under their own name). */
 export const KINDS = {
@@ -26,6 +28,46 @@ export function groupByKind(items) {
     .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
     .map(kind => ({ kind, ...kindMeta(kind), items: m.get(kind) }));
 }
+
+/* ---- slides / handwritten notes: CT1 or CT2, then configurable units ---- */
+function cycleOf(item) {
+  const value = (NOTE_GROUPS[item.id]?.cycle || item.cycle || "").trim().toUpperCase().replace(/[ _-]+/g, " ");
+  if (/^(CT 1|CYCLE TEST 1)$/.test(value)) return "CT1";
+  if (/^(CT 2|CYCLE TEST 2)$/.test(value)) return "CT2";
+  return "Other resources";
+}
+
+function unitOf(item) {
+  const explicit = (NOTE_GROUPS[item.id]?.unit || item.unit || "").trim();
+  if (explicit) return explicit;
+  const match = (item.title || "").match(/\bunit[\s_-]*(\d+)(?:\s*(?:-|–|&|and)\s*(?:unit[\s_-]*)?(\d+))?\b/i);
+  if (match?.[2]) return `Units ${match[1]}–${match[2]}`;
+  if (match?.[1]) return `Unit ${match[1]}`;
+  return "Unsorted";
+}
+
+export function groupByCourseMaterial(items) {
+  const cycles = new Map();
+  for (const item of items) {
+    const cycle = cycleOf(item), unit = unitOf(item);
+    if (!cycles.has(cycle)) cycles.set(cycle, new Map());
+    const units = cycles.get(cycle);
+    if (!units.has(unit)) units.set(unit, []);
+    units.get(unit).push(item);
+  }
+  const rank = cycle => ["CT1", "CT2", "Other resources"].indexOf(cycle);
+  return [...cycles.entries()]
+    .sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
+    .map(([cycle, units]) => ({
+      cycle,
+      items: [...units.values()].flat(),
+      units: [...units.entries()]
+        .sort(([a], [b]) => (a === "Unsorted") - (b === "Unsorted") || a.localeCompare(b, undefined, { numeric: true }))
+        .map(([label, unitItems]) => ({ label, items: unitItems })),
+    }));
+}
+
+export const courseSearchText = item => `${item.title || ""} ${item.type || ""} ${cycleOf(item)} ${unitOf(item)}`.toLowerCase();
 
 /* ---- previous year papers: split by exam so 12 PDFs are not one long list ---- */
 const EXAMS = [

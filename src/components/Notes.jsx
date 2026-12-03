@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Chips, Empty } from "./ui";
 import SubjectCard from "./notes/SubjectCard";
-import { kindMeta } from "./notes/kinds";
+import { courseSearchText, kindMeta } from "./notes/kinds";
 
 /* Notes section = filters + a list of SubjectCards.
    Layout of one subject (dropdown > dropdown) is in notes/SubjectCard.jsx and notes/TypeGroup.jsx. */
@@ -17,7 +17,7 @@ export default function Notes({ notes, q }) {
   const pool = searching ? notes : notes.filter(n => n.semester === curSem);
 
   const blocks = pool.flatMap(sem => sem.subjects.map(s => {
-    const items = s.items.filter(i => (type === "all" || i.type === type) && (!searching || `${s.name} ${s.code} ${i.title} ${i.type}`.toLowerCase().includes(q)));
+    const items = s.items.filter(i => (type === "all" || i.type === type) && (!searching || `${s.name} ${s.code} ${courseSearchText(i)}`.toLowerCase().includes(q)));
     return items.length ? { sem, s, items } : null;
   })).filter(Boolean);
 
