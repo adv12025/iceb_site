@@ -31,10 +31,10 @@ export function groupByKind(items) {
 
 /* ---- slides / handwritten notes: CT1 or CT2, then configurable units ---- */
 function cycleOf(item) {
-  const value = (NOTE_GROUPS[item.id]?.cycle || item.cycle || "").trim().toUpperCase().replace(/[ _-]+/g, " ");
-  if (/^(CT 1|CYCLE TEST 1)$/.test(value)) return "CT1";
-  if (/^(CT 2|CYCLE TEST 2)$/.test(value)) return "CT2";
-  if (/^(END SEM|ENDSEM|END SEMESTER)$/.test(value)) return "End Sem";
+  const value = (NOTE_GROUPS[item.id]?.cycle || item.cycle || "").trim().toUpperCase().replace(/[\s_-]+/g, "");
+  if (/^(CT1|CYCLETEST1)$/.test(value)) return "CT1";
+  if (/^(CT2|CYCLETEST2)$/.test(value)) return "CT2";
+  if (/^(ENDSEM|ENDSEMESTER)$/.test(value)) return "End Sem";
   return "CT1"; // existing/untagged classroom material starts in CT1 by default
 }
 
