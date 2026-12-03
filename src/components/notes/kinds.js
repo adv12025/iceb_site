@@ -34,6 +34,7 @@ function cycleOf(item) {
   const value = (NOTE_GROUPS[item.id]?.cycle || item.cycle || "").trim().toUpperCase().replace(/[ _-]+/g, " ");
   if (/^(CT 1|CYCLE TEST 1)$/.test(value)) return "CT1";
   if (/^(CT 2|CYCLE TEST 2)$/.test(value)) return "CT2";
+  if (/^(END SEM|ENDSEM|END SEMESTER)$/.test(value)) return "End Sem";
   return "CT1"; // existing/untagged classroom material starts in CT1 by default
 }
 
@@ -55,7 +56,8 @@ export function groupByCourseMaterial(items) {
     if (!units.has(unit)) units.set(unit, []);
     units.get(unit).push(item);
   }
-  return ["CT1", "CT2"].map(cycle => {
+  const cycleNames = ["CT1", "CT2", ...(cycles.has("End Sem") ? ["End Sem"] : [])];
+  return cycleNames.map(cycle => {
     const units = cycles.get(cycle) || new Map();
     return {
       cycle,
