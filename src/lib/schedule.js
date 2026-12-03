@@ -19,7 +19,8 @@ export const changeFor = (changes, date, course) =>
   changes.find(c => c.action !== "extra" && c.date === date && (c.course === "*" || same(c.course, course)));
 /* `includeTrackerOnly` lets the attendance tracker see slots that are kept off the public schedule. */
 export const extrasFor = (changes, date, includeTrackerOnly = false) =>
-  changes.filter(c => c.action === "extra" && c.date === date && c.start && c.end && (includeTrackerOnly || !c.trackerOnly));
+  changes.filter(c => c.action === "extra" && c.date === date && c.start && c.end && (includeTrackerOnly || !c.trackerOnly)
+    && !changes.some(x => x.action === "cancelled" && x.date === date && (x.course === "*" || same(x.course, c.course))));
 
 /* Turn one day's classes into grid cells, merging multi-period classes with colSpan. */
 export function dayCells(list) {

@@ -14,9 +14,11 @@ const tmp = mkdtempSync(join(tmpdir(), "iceb-prov-"));
 writeFileSync(join(tmp, "package.json"), '{"type":"module"}');
 /* copy the files under test, adding ".js" to the relative imports so plain Node can load them */
 for (const f of ["errors.js", "validate.js", "config.js", "supabaseProvider.js"]) {
-  const code = readFileSync(join(src, f), "utf8").replace(/from "(\.\/[a-zA-Z]+)"/g, 'from "$1.js"');
+  let code = readFileSync(join(src, f), "utf8").replace(/from "(\.\/[a-zA-Z]+)"/g, 'from "$1.js"');
+  if (f === "supabaseProvider.js") code = code.replace('from "../extraClasses"', 'from "./extraClasses.js"');
   writeFileSync(join(tmp, f), code);
 }
+writeFileSync(join(tmp, "extraClasses.js"), readFileSync(join(src, "..", "extraClasses.js"), "utf8").replace('from "./auth/config"', 'from "./config.js"'));
 const { createSupabaseProvider, emailFor } = await import(pathToFileURL(join(tmp, "supabaseProvider.js")).href);
 const { AuthError, CODES } = await import(pathToFileURL(join(tmp, "errors.js")).href);
 
@@ -54,7 +56,10 @@ function fakeClient({ accounts = {}, profiles = {}, failWith = null, rpcResults 
       onAuthStateChange(cb) { listeners.push(cb); return { data: { subscription: { unsubscribe() { listeners.splice(listeners.indexOf(cb), 1); } } } }; },
     },
     from(table) {
-      return { select: () => ({ eq: (_c, id) => ({ maybeSingle: async () => ({ data: profiles[id] ?? null, error: null }) }) }) };
+      return {
+        select: () => ({ eq: (_c, id) => ({ maybeSingle: async () => ({ data: profiles[id] ?? null, error: null }) }) }),
+        update: values => ({ eq: async (_c, id) => { profiles[id] = { ...profiles[id], ...values }; return { data: null, error: null }; } }),
+      };
     },
     async rpc(name, args) {
       calls.rpc.push({ name, args });
@@ -140,6 +145,21 @@ console.log("changePassword (forced first change)");
   ok("changePassword while logged out is refused", e instanceof AuthError && e.code === CODES.UNAVAILABLE);
 }
 
+console.log("display name settings");
+{
+  const c = fakeClient(world()); const p = createSupabaseProvider(c);
+  await p.signIn({ rollNo: "PILOT0001", password: "Temp-1234" });
+  const named = await p.updateDisplayName("  Ada Lovelace  ");
+  ok("display name is trimmed and returned in the app user shape", named.name === "Ada Lovelace" && named.rollNo === "PILOT0001");
+  ok("updated name is fresh when the session is loaded again", (await p.getSession())?.name === "Ada Lovelace");
+  const cleared = await p.updateDisplayName("");
+  ok("clearing display name falls back to the roll number without touching identity", cleared.name === "PILOT0001" && cleared.id === named.id);
+  const tooLong = await rejects(() => p.updateDisplayName("x".repeat(41)));
+  ok("overlong display names are rejected against the profile field", tooLong instanceof AuthError && tooLong.field === "name");
+  const loggedOut = createSupabaseProvider(fakeClient(world()));
+  ok("a logged-out user cannot change a display name", (await rejects(() => loggedOut.updateDisplayName("Name"))) instanceof AuthError);
+}
+
 console.log("session + changes");
 {
   const c = fakeClient(world()); const p = createSupabaseProvider(c);
@@ -183,6 +203,42 @@ console.log("official class attendance RPCs");
   } }));
   const error = await rejects(() => failed.getSessionAttendance(sid));
   ok("official attendance database errors use a friendly admin message", error instanceof AuthError && /Could not load this class attendance/.test(error.message));
+}
+
+console.log("extra class admin RPCs");
+{
+  const c = fakeClient({ ...world(), rpcResults: { add_extra_class: "extra-123", delete_extra_class: null, declare_class_cancellation: "cancel-123", delete_class_cancellation: null } });
+  const p = createSupabaseProvider(c);
+  const id = await p.addExtraClass({ date: "2026-12-06", course: "  Physics  ", start: "13:30", end: "14:20", note: "  LH212  ", trackerOnly: true });
+  const added = c.calls.rpc.find(call => call.name === "add_extra_class");
+  ok("extra class RPC returns its new ID and trims schedule fields",
+    id === "extra-123" && added?.args.p_course === "Physics" && added.args.p_note === "LH212" && added.args.p_date === "2026-12-06" && added.args.p_tracker_only === true);
+  ok("extra class RPC uses the canonical date and HH:MM session values",
+    added?.args.p_start_time === "13:30" && added.args.p_end_time === "14:20");
+
+  await p.deleteExtraClass("extra-123");
+  const deleted = c.calls.rpc.find(call => call.name === "delete_extra_class");
+  ok("delete RPC receives only the selected extra class ID", deleted?.args.p_id === "extra-123");
+
+  const cancellationId = await p.cancelClass({ date: "2026-12-07", course: "", note: "  Institute holiday  " });
+  const declared = c.calls.rpc.find(call => call.name === "declare_class_cancellation");
+  ok("blank cancellation course becomes a whole-day holiday with a trimmed note",
+    cancellationId === "cancel-123" && declared?.args.p_course === "*" && declared.args.p_note === "Institute holiday" && declared.args.p_date === "2026-12-07");
+  await p.deleteCancellation("cancel-123");
+  const restored = c.calls.rpc.find(call => call.name === "delete_class_cancellation");
+  ok("restore RPC receives only the selected cancellation ID", restored?.args.p_id === "cancel-123");
+
+  const before = c.calls.rpc.filter(call => call.name === "add_extra_class").length;
+  const invalid = await rejects(() => p.addExtraClass({ date: "2026-02-30", course: "Physics", start: "15:00", end: "14:00" }));
+  const reversed = await rejects(() => p.addExtraClass({ date: "2026-12-06", course: "Physics", start: "15:00", end: "14:00" }));
+  ok("invalid dates and reversed times are rejected before contacting Supabase",
+    invalid instanceof AuthError && reversed instanceof AuthError && c.calls.rpc.filter(call => call.name === "add_extra_class").length === before);
+
+  const duplicateProvider = createSupabaseProvider(fakeClient({ ...world(), rpcResults: {
+    add_extra_class: { data: null, error: { code: "23505", message: "duplicate key" } },
+  } }));
+  const duplicate = await rejects(() => duplicateProvider.addExtraClass({ date: "2026-12-06", course: "Physics", start: "13:30", end: "14:20" }));
+  ok("duplicate slots receive a friendly explanation", duplicate instanceof AuthError && /already exists/.test(duplicate.message));
 }
 
 console.log("closed doors");

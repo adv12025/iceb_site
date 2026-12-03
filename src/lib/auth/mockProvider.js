@@ -13,6 +13,7 @@ import { DEMO_SEED } from "./demoSeed";
 import { AuthError, CODES } from "./errors";
 import { hashPassword, verifyPassword } from "./passwordHash";
 import { readOfficialAttendance, writeOfficialAttendance } from "../officialAttendance";
+import { normalizeCancellation, normalizeExtraClass, readDemoCancellations, readDemoExtraClasses, validateCancellation, validateExtraClass, writeDemoCancellations, writeDemoExtraClasses } from "../extraClasses";
 import { normEmail, normRoll, validateChangePassword, validateLogIn, validateReset, validateSignUp } from "./validate";
 
 const USERS = "iceb-auth-users-v2";     // { [ROLLNO]: { id, name, rollNo, email, salt, hash, mustChange, createdAt } }
@@ -86,6 +87,16 @@ async function changePassword(input) {
   if (!u) throw new AuthError(CODES.UNAVAILABLE, "You are not logged in. Please log in again.");
   if (!(await verifyPassword(input.current, u))) throw new AuthError(CODES.BAD_CREDENTIALS, "Current password is incorrect.", "current");
   const updated = { ...u, ...(await hashPassword(input.next)), mustChange: false };
+  write(USERS, { ...read(USERS, {}), [u.rollNo]: updated });
+  return publicUser(updated);
+}
+
+async function updateDisplayName(name) {
+  const u = await currentUser();
+  if (!u) throw new AuthError(CODES.UNAVAILABLE, "You are not logged in. Please log in again.");
+  const displayName = (name || "").trim();
+  if (displayName.length > 40) throw new AuthError(CODES.INVALID, "Display name must be 40 characters or fewer.", "name");
+  const updated = { ...u, name: displayName || u.rollNo };
   write(USERS, { ...read(USERS, {}), [u.rollNo]: updated });
   return publicUser(updated);
 }
@@ -210,6 +221,45 @@ async function saveSessionAttendance(sessionId, absentUserIds) {
   return users.length;
 }
 
+/* Demo equivalent of the CR-only extra-class RPCs. */
+async function addExtraClass(input) {
+  await requireCR();
+  const value = normalizeExtraClass(input);
+  const invalid = validateExtraClass(value);
+  if (invalid) throw new AuthError(CODES.INVALID, invalid);
+  const rows = readDemoExtraClasses();
+  if (rows.some(row => row.date === value.date && row.course === value.course && row.start === value.start)) {
+    throw new AuthError(CODES.INVALID, "That class already exists at this date and start time.");
+  }
+  const row = { id: crypto.randomUUID(), ...value, action: "extra" };
+  writeDemoExtraClasses([...rows, row].sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start)));
+  return row.id;
+}
+
+async function deleteExtraClass(id) {
+  await requireCR();
+  writeDemoExtraClasses(readDemoExtraClasses().filter(row => row.id !== id));
+}
+
+async function cancelClass(input) {
+  await requireCR();
+  const value = normalizeCancellation(input);
+  const invalid = validateCancellation(value);
+  if (invalid) throw new AuthError(CODES.INVALID, invalid);
+  const rows = readDemoCancellations();
+  if (rows.some(row => row.date === value.date && row.course === value.course)) {
+    throw new AuthError(CODES.INVALID, "This class or day already has a no-class declaration.");
+  }
+  const row = { id: crypto.randomUUID(), ...value };
+  writeDemoCancellations([...rows, row].sort((a, b) => a.date.localeCompare(b.date) || a.course.localeCompare(b.course)));
+  return row.id;
+}
+
+async function deleteCancellation(id) {
+  await requireCR();
+  writeDemoCancellations(readDemoCancellations().filter(row => row.id !== id));
+}
+
 /* Called when the session changes in ANOTHER tab (log in/out there updates this tab too). Returns an unsubscribe function. */
 function onChange(callback) {
   const handler = e => { if (e.key === SESSION || e.key === null) getSession().then(callback); };
@@ -217,4 +267,4 @@ function onChange(callback) {
   return () => removeEventListener("storage", handler);
 }
 
-export const mockProvider = { name: "mock (this browser only)", getSession, signIn, signOut, changePassword, requestPasswordReset, signUp, listUsers, resetPassword, createUser, setMustChange, getSessionAttendance, saveSessionAttendance, onChange };
+export const mockProvider = { name: "mock (this browser only)", getSession, signIn, signOut, changePassword, updateDisplayName, requestPasswordReset, signUp, listUsers, resetPassword, createUser, setMustChange, getSessionAttendance, saveSessionAttendance, addExtraClass, deleteExtraClass, cancelClass, deleteCancellation, onChange };

@@ -6,7 +6,7 @@ import TrackerButton from "./attendance/TrackerButton";
 import UserMenu from "./auth/UserMenu";
 
 /* Sticky top bar: logo, section links, dark-mode button. `active` = section currently on screen. */
-export default function Header({ active, onOpenTracker }) {
+export default function Header({ active, onOpenTracker, onOpenSchedule }) {
   const toggleTheme = () => {
     const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = t;
@@ -14,13 +14,16 @@ export default function Header({ active, onOpenTracker }) {
   };
 
   return (
-    <header className="sticky top-0 z-20 border-b border-line bg-card backdrop-blur-xl">
+    <header className="sticky top-0 z-20 border-b border-line bg-bg/70 backdrop-blur-2xl after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-cyan-300/70 after:via-transparent after:to-orange-400/70 after:content-['']">
       <div className="mx-auto flex max-w-[1080px] items-center gap-4 px-5 py-3">
         <a href="#home" className="flex shrink-0 items-center gap-2 whitespace-nowrap font-bold">
-          <span className="rounded-lg bg-gradient-to-br from-sky-600 to-cyan-500 px-2 py-1 text-xs text-white">ICE</span>{SITE.title}
+          <span className="rounded-lg bg-gradient-to-br from-sky-700 via-cyan-500 to-orange-500 px-2 py-1 text-xs text-white shadow-sm">ICE</span>{SITE.title}
         </a>
         <nav className="ml-auto hidden gap-1 sm:flex" aria-label="Sections">
           {NAV.map(([id, label, url]) => {
+            if (id === "schedule") {
+              return <button key={id} onClick={onOpenSchedule} className={"rounded-full px-3 py-1.5 text-sm font-semibold transition hover:bg-soft " + (active === id ? "bg-soft text-accent" : "text-mute")}>{label}</button>;
+            }
             const link = url ? href(url) : "#" + id;
             const isPage = Boolean(url);
             return (

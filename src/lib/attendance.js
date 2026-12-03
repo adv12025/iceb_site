@@ -50,16 +50,24 @@ export const eventsOn = date => EVENTS.filter(e => e.date === date);
 const sid = (date, c) => `${date}|${c.start}|${c.course}`;
 
 export function sessionsOn(date, timetable, changes) {
-  if (dayInfo(date).kind !== "class") return [];
-  const base = (timetable[weekdayOf(date)] || [])
-    .filter(c => !changeFor(changes, date, c.course))          // cancelled by an announcement / holiday change
-    .map(c => ({ id: sid(date, c), date, start: c.start, end: c.end, course: c.course }));
+  const regularDay = dayInfo(date).kind === "class";
   const extra = extrasFor(changes, date, true).map(e => ({ id: sid(date, e), date, start: e.start, end: e.end, course: e.course, extra: true }));
-  return [...base, ...extra].sort((a, b) => toMin(a.start) - toMin(b.start));
+  /* Extra classes can exist by themselves on weekends, holidays, assessment days,
+     or other dates without a regular timetable. */
+  if (!regularDay && !extra.length) return [];
+  const base = regularDay ? (timetable[weekdayOf(date)] || [])
+    .filter(c => !changeFor(changes, date, c.course))          // cancelled by an announcement / holiday change
+    .map(c => ({ id: sid(date, c), date, start: c.start, end: c.end, course: c.course })) : [];
+  const sessions = [...base, ...extra].sort((a, b) => toMin(a.start) - toMin(b.start));
+  /* Multiple schedule sources may describe the same canonical class. Keep the
+     first so it cannot appear twice or be counted twice in attendance. */
+  return sessions.filter((session, index) => sessions.findIndex(other => other.id === session.id) === index);
 }
 
 export function termSessions(timetable, changes) {
-  return eachDate(CAL.start, CAL.lastClassDay).flatMap(d => sessionsOn(d, timetable, changes));
+  const extraDates = changes.filter(c => c.action === "extra" && c.date).map(c => c.date);
+  const dates = [...new Set([...eachDate(CAL.start, CAL.lastClassDay), ...extraDates])].sort();
+  return dates.flatMap(d => sessionsOn(d, timetable, changes));
 }
 
 export const hasStarted = (s, now) => s.date < now.date || (s.date === now.date && toMin(s.start) <= now.min);

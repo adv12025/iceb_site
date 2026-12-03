@@ -38,12 +38,16 @@ backend/
     ├── migrations/
     │   ├── 0001_identity_and_attendance.sql    identity + attendance tables (never edit an applied migration)
     │   ├── 0002_official_class_attendance.sql  CR daily absentee editor + official-record locks
-    │   └── 0003_student_attendance_view_only.sql removes every student attendance-mark write
+    │   ├── 0003_student_attendance_view_only.sql removes every student attendance-mark write
+    │   ├── 0004_extra_classes.sql             live CR-added one-off classes with public schedule reads
+    │   └── 0005_class_cancellations.sql       live not-held classes and whole-day holidays
     └── tests/
         ├── _supabase_stub.sql                  test-only imitation of Supabase's login tables (never run on real Supabase)
         ├── 0001_identity_and_attendance.test.sql   stage 1 identity and personal-row security tests
         ├── 0002_official_class_attendance.test.sql stage 2 CR saves and official-lock tests
-        └── 0003_student_attendance_view_only.test.sql final view-only and write-block tests
+        ├── 0003_student_attendance_view_only.test.sql final view-only and write-block tests
+        ├── 0004_extra_classes.test.sql         public-read/private-write extra-class tests
+        └── 0005_class_cancellations.test.sql   holiday/cancellation authorization and restore tests
 ```
 
 ## Run the tests (any time, nothing is installed or changed)
@@ -59,13 +63,15 @@ Needs PostgreSQL installed (it is on your PC: `C:\Program Files\PostgreSQL\18`).
 
 ## The database design (stage 1)
 
-Three tables, all with **row-level security ON**: a student can only ever see and change their own rows.
+Five tables, all with **row-level security ON**: personal rows stay private, and only public schedule fields for extras/cancellations are readable by visitors.
 
 | Table | One row per | Who can do what |
 |---|---|---|
 | `profiles` | student | student: **read own row only**. Nobody but the CR's script (service role) can create or edit |
 | `attendance_marks` | (student, class session) | student: **read own rows only**; no direct writes (including legacy rows). CR alone writes through secure RPCs. Status `P` present, `A` absent, `X` class not held |
 | `attendance_settings` | student | student: read / save **own** attendance limit (50-100) |
+| `extra_classes` | one-off class | anyone: read schedule fields only. CR alone adds/deletes through secure RPCs; audit fields stay private |
+| `class_cancellations` | not-held course / whole-day holiday | anyone: read public declaration fields only. CR declares/restores through secure RPCs; audit fields stay private |
 
 `profiles` columns: `id` (matches the login account), `roll_no` (unique, 6-12 capital letters/digits), `name`, `email` (optional),
 `role` (`student` or `cr`), `must_change_password` (true until the student picks their own password), `created_at`.
@@ -73,6 +79,14 @@ Three tables, all with **row-level security ON**: a student can only ever see an
 ### CR official attendance (migrations 0002 and 0003)
 
 At `/admin`, the CR chooses a date and scheduled/extra class, then ticks only absentees. One atomic RPC saves `A` for those accounts and `P` for every other current profile. Reopening the same class loads the saved list so it can be corrected and saved again. Students see their records in a completely view-only personal tracker; migration 0003 removes direct student writes even for legacy unofficial rows and past self-marks. Unrecorded classes stay unrecorded until the CR submits them. The roster RPC never exposes students' unofficial marks. Run the migration-stage database tests after every SQL change.
+
+### Live extra classes (migration 0004)
+
+The `/admin` **Schedule editor → Extra classes** form creates one-off classes on any valid date with a course, start/end time, optional note, and an attendance-only visibility flag. Public visitors and students read only schedule fields through RLS. CR-only RPCs normalize input, block duplicate slots, and add/remove rows without exposing audit fields. The hub and admin merge these with existing static schedule changes. Extras become attendance sessions even on weekends, holidays, assessment days, or dates with no regular timetable; students still cannot add or delete them.
+
+### Not-held classes and holidays (migration 0005)
+
+The **Schedule editor** also declares individual courses not held or an entire day a holiday (`course = '*'`). CR-only RPCs validate and create declarations; public fields merge into the same live schedule as extra classes. Matching regular/extra sessions are excluded from attendance and public schedule calculations, including extras on a holiday. The student calendar/day view identifies whole-day holidays. Removing a live declaration restores the previously excluded timetable entries without deleting historical attendance records.
 
 ### How "username = roll number" works
 Supabase Auth wants an email. Each student's account email is **`<roll number in lowercase>@iceb.local`** (not a real mailbox, never
@@ -107,8 +121,8 @@ What is left is the part only you can do, because it touches your account and yo
 
 ### A. Load the design into your project
 1. Supabase dashboard -> your project -> left menu **SQL Editor** -> **New query**.
-2. Apply `backend/supabase/migrations/0001_identity_and_attendance.sql`, `0002_official_class_attendance.sql`, and `0003_student_attendance_view_only.sql` **in that order**. Open each in Notepad or VS Code, copy everything, paste it into the editor, and click **Run**. On an existing project, run only the migrations not applied previously (never re-run an applied migration).
-3. You should see "Success" after each migration. Migration 0002 enables the `/admin` daily attendance editor; 0003 makes all student attendance marks read-only at the database level. Then open **Table Editor**: three tables (`profiles`, `attendance_marks`, `attendance_settings`), each marked **RLS enabled**. If something errors, send me the red message.
+2. Apply `backend/supabase/migrations/0001_identity_and_attendance.sql`, `0002_official_class_attendance.sql`, `0003_student_attendance_view_only.sql`, `0004_extra_classes.sql`, and `0005_class_cancellations.sql` **in that order**. Open each in Notepad or VS Code, copy everything, paste it into the editor, and click **Run**. On an existing project, run only the migrations not applied previously (never re-run an applied migration).
+3. You should see "Success" after each migration. Migration 0002 enables daily attendance recording; 0003 makes students view-only; 0004 enables live extras; 0005 enables not-held classes and holiday declarations. Then open **Table Editor**: five tables (`profiles`, `attendance_marks`, `attendance_settings`, `extra_classes`, `class_cancellations`), each marked **RLS enabled**. If something errors, send me the red message.
 
 ### B. Put your secret settings on your PC (never in chat or git)
 1. Copy `backend/.env.example` to `backend/.env.local`.

@@ -47,7 +47,7 @@ export default function UserMenu({ onOpenTracker }) {
           <div className="pt-1">
             <button role="menuitem" className={item} onClick={() => { setOpen(false); onOpenTracker(); }}>My attendance</button>
             {user.role === "cr" && <Link role="menuitem" href={AUTH.adminPath} className={item} onClick={() => setOpen(false)}>Admin panel</Link>}
-            <button role="menuitem" className={item} onClick={() => { setOpen(false); openAuth("password"); }}>Change password</button>
+            <button role="menuitem" className={item} onClick={() => { setOpen(false); openAuth("settings"); }}>Settings</button>
             <button role="menuitem" className={item + " text-rose-400"} onClick={() => { setOpen(false); signOut(); }}>Log out</button>
           </div>
         </div>

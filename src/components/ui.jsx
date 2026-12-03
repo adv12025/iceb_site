@@ -27,7 +27,7 @@ export function Chips({ items, value, onPick, label }) {
       {items.map(i => (
         <button key={i} onClick={() => onPick(i)}
           className={cx("rounded-full border px-3.5 py-1.5 text-sm font-semibold capitalize transition",
-            value === i ? "border-transparent bg-gradient-to-br from-sky-600 to-cyan-500 text-white" : "border-line bg-card text-ink hover:border-accent")}>
+            value === i ? "border-transparent bg-gradient-to-br from-sky-600 via-cyan-500 to-orange-600 text-white shadow-[0_6px_22px_-8px_rgba(249,115,22,.6)]" : "border-line bg-card text-ink hover:border-accent")}>
           {label && i !== "all" ? label(i).label : i}
         </button>
       ))}
@@ -37,9 +37,9 @@ export function Chips({ items, value, onPick, label }) {
 
 export function Section({ id, title, icon, children }) {
   return (
-    <section id={id} className="mx-auto max-w-[1080px] px-5 py-10">
+    <section id={id} className="mx-auto max-w-[1080px] px-4 py-8 sm:px-5 sm:py-10">
       <div className="mb-5 flex items-center gap-3">
-        <span className="grid size-9 place-items-center rounded-xl bg-soft text-accent">
+        <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-sky-500/25 to-orange-400/25 text-accent ring-1 ring-cyan-300/20">
           <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{icon}</svg>
         </span>
         <h2 className="text-2xl font-bold">{title}</h2>

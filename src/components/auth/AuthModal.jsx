@@ -6,8 +6,9 @@ import LoginForm from "./LoginForm";
 import SignupForm from "./SignupForm";
 import ForgotForm from "./ForgotForm";
 import ChangePasswordForm from "./ChangePasswordForm";
+import UserSettings from "./UserSettings";
 
-const TITLES = { login: "Log in", signup: "Create your account", forgot: "Forgot password?", password: "Choose your password" };
+const TITLES = { login: "Log in", signup: "Create your account", forgot: "Forgot password?", password: "Choose your password", settings: "Account settings" };
 
 /* The login dialog. Open it from anywhere with useAuth().openAuth("login").
    FORCED mode: while the logged-in user still has the CR's first password (user.mustChangePassword) the dialog
@@ -51,6 +52,7 @@ export default function AuthModal() {
         {mode === "password" && (
           <ChangePasswordForm key="password" forced={forced} onDone={closeAuth} onCancel={forced ? signOut : closeAuth} />
         )}
+        {mode === "settings" && user && <UserSettings key="settings" onDone={closeAuth} />}
       </div>
     </div>
   );

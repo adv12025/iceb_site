@@ -5,13 +5,15 @@ import { NOTES } from "@/data/notes";
 import { LINKS } from "@/data/links";
 import { SCHEDULE_CHANGES, TIMETABLE } from "@/data/timetable";
 import { buildData, loadSheet } from "@/lib/content";
+import { useExtraClasses } from "@/lib/useExtraClasses";
+import { mergeLiveChanges } from "@/lib/extraClasses";
 import { Section } from "./ui";
 import { NAV, ic } from "./nav";
 import Background from "./Background";
 import Header from "./Header";
 import Hero from "./Hero";
 import Footer from "./Footer";
-import Schedule from "./Schedule";
+import ScheduleDock from "./ScheduleDock";
 import Announcements from "./Announcements";
 import Notes from "./Notes";
 import TrackerModal from "./attendance/TrackerModal";
@@ -23,10 +25,15 @@ export default function Hub({ content }) {
   const [sheet, setSheet] = useState(null);
   const [active, setActive] = useState("");
   const [tracker, setTracker] = useState(false);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
   const openTracker = () => { history.pushState(null, "", "#attendance"); setTracker(true); };
   const closeTracker = () => { setTracker(false); if (location.hash === "#attendance") history.back(); };
   const search = useRef(null);
-  const data = useMemo(() => buildData(BASE, content, sheet), [content, sheet]);
+  const { changes: liveChanges } = useExtraClasses();
+  const data = useMemo(() => {
+    const base = buildData(BASE, content, sheet);
+    return mergeLiveChanges(base, liveChanges);
+  }, [content, sheet, liveChanges]);
   const query = q.trim().toLowerCase();
 
   useEffect(() => { loadSheet(BASE).then(setSheet); }, []);
@@ -54,12 +61,11 @@ export default function Hub({ content }) {
     <>
       <Background />
 
-      <Header active={active} onOpenTracker={openTracker} />
+      <Header active={active} onOpenTracker={openTracker} onOpenSchedule={() => setScheduleOpen(true)} />
 
       <main>
-        <Hero q={q} setQ={setQ} search={search} onOpenTracker={openTracker} />
+        <Hero q={q} setQ={setQ} search={search} onOpenTracker={openTracker} announcements={data.announcements} query={query} />
 
-        <Section id="schedule" title="Class Schedule" icon={ic.schedule}><Schedule changes={data.changes} timetable={data.timetable} /></Section>
         <Section id="announcements" title="Announcements" icon={ic.announcements}><Announcements items={data.announcements} q={query} /></Section>
         <Section id="notes" title="Notes" icon={ic.notes}><Notes notes={data.notes} q={query} /></Section>
         <Section id="links" title="Quick Links" icon={ic.links}><Links links={data.links} q={query} /></Section>
@@ -67,6 +73,7 @@ export default function Hub({ content }) {
 
       <Footer />
 
+      <ScheduleDock open={scheduleOpen} onToggle={() => setScheduleOpen(value => !value)} onClose={() => setScheduleOpen(false)} changes={data.changes} timetable={data.timetable} />
       <TrackerModal open={tracker} onClose={closeTracker} timetable={data.timetable} changes={data.changes} />
     </>
   );

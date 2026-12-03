@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { CAL } from "@/data/academic-calendar";
 import { fmtDay, lastClassDayOnOrBefore, sessionsOn } from "@/lib/attendance";
 import { hhmm, istNow } from "@/lib/schedule";
 import { useAuth } from "@/lib/auth/AuthContext";
@@ -112,7 +111,7 @@ export default function AttendanceAdmin({ timetable, changes }) {
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1.5 text-sm font-semibold text-ink">
           Date
-          <input type="date" value={date} min={CAL.start} max={CAL.lastClassDay} disabled={saving}
+          <input type="date" value={date} disabled={saving}
             onChange={e => setDate(e.target.value)} className={field} required />
         </label>
         <label className="grid gap-1.5 text-sm font-semibold text-ink">

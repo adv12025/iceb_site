@@ -1,6 +1,7 @@
 import { PERIODS, TIMETABLE_META, FACULTY } from "@/data/timetable";
 import { toMin, hhmm, dayCells } from "@/lib/schedule";
 import { cx } from "../ui";
+import MobileTimetable from "./MobileTimetable";
 
 function Cell({ c, day, now }) {
   if (c.gap) return <td className="bg-black/5 text-xs text-mute dark:bg-white/5">{c.gap}</td>;
@@ -20,7 +21,8 @@ function Cell({ c, day, now }) {
 export default function TimetableGrid({ timetable, now }) {
   return (
     <>
-      <div className="overflow-x-auto rounded-2xl border border-line bg-card shadow-card backdrop-blur">
+      <MobileTimetable timetable={timetable} now={now} />
+      <div className="hidden overflow-x-auto rounded-2xl border border-line bg-card shadow-card backdrop-blur lg:block">
         <table className="w-full min-w-[820px] border-collapse text-center text-sm">
           <thead>
             <tr>

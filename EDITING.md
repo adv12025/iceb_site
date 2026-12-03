@@ -25,6 +25,7 @@ Use the admin tool (`ice-b-admin-next\Admin.bat`) for announcements, notes, link
 | Top bar (logo, menu, dark mode button) | `Header.jsx` |
 | Menu links + section icons | `nav.jsx` |
 | Big title + search box | `Hero.jsx` |
+| Dedicated top-right Clubs & Sports announcement panel | `ClubSportsPanel.jsx` |
 | Footer | `Footer.jsx` |
 | Background glow | `Background.jsx` |
 | Announcement cards | `Announcements.jsx` |
@@ -35,10 +36,11 @@ Use the admin tool (`ice-b-admin-next\Admin.bat`) for announcements, notes, link
 ### Schedule section
 | What you see | File |
 |---|---|
+| Floating circular schedule button + collapsible glass panel | `ScheduleDock.jsx` |
 | Decides what is on now / next, assembles the 3 parts | `Schedule.jsx` |
 | Cards: Happening now, Next class, Extra classes | `schedule/NowCards.jsx` |
 | "Today" list | `schedule/TodayBox.jsx` |
-| Weekly grid | `schedule/TimetableGrid.jsx` |
+| Weekly grid (desktop) + day-tab agenda cards (mobile) | `schedule/TimetableGrid.jsx`, `schedule/MobileTimetable.jsx` |
 | Small card/label pieces | `schedule/parts.jsx` |
 | The logic (today's classes, next class, extras, IST time) | `lib/schedule.js` |
 
@@ -53,8 +55,9 @@ Use the admin tool (`ice-b-admin-next\Admin.bat`) for announcements, notes, link
 | Forced first-login password change form | `components/auth/ChangePasswordForm.jsx` |
 | Makes unique random first passwords for the class (local, git-ignored output) | `scripts/make-roster.mjs` |
 | App-wide login state, `useAuth()` | `lib/auth/AuthContext.jsx` |
-| The dialog + the three forms | `components/auth/AuthModal.jsx`, `LoginForm.jsx`, `SignupForm.jsx`, `ForgotForm.jsx` |
-| Top-bar Log in / avatar menu | `components/auth/UserMenu.jsx` |
+| The dialog + auth/password forms | `components/auth/AuthModal.jsx`, `LoginForm.jsx`, `SignupForm.jsx`, `ForgotForm.jsx` |
+| Display-name and password settings | `components/auth/UserSettings.jsx` |
+| Top-bar Log in / avatar menu + Settings entry | `components/auth/UserMenu.jsx` |
 
 ### Attendance tracker (view-only for students; all records managed by the CR)
 | What you see | File |
@@ -72,8 +75,13 @@ Use the admin tool (`ice-b-admin-next\Admin.bat`) for announcements, notes, link
 | All the maths (sessions, %, how many you can miss) | `lib/attendance.js` |
 | View-only personal loader/cache + warning threshold preference | `lib/useAttendance.js`, `lib/attendanceRemote.js` |
 | CR date/class/absentee editor in `/admin` | `components/admin/AttendanceAdmin.jsx` |
+| CR live one-off extra-class creator/remover in `/admin` | `components/admin/ExtraClassesAdmin.jsx` |
+| CR not-held classes, whole-day holidays, and restoration | `components/admin/CancellationAdmin.jsx` |
+| Live extra/cancellation loading, validation, and hub/admin schedule merge | `lib/extraClasses.js`, `lib/useExtraClasses.js` |
 | Browser-only mirror of official records for demo mode | `lib/officialAttendance.js` |
 | Full-class CR RPCs + final student read-only database enforcement | `backend/supabase/migrations/0002_official_class_attendance.sql`, `0003_student_attendance_view_only.sql` |
+| Live extra-class table + CR-only add/delete RPCs | `backend/supabase/migrations/0004_extra_classes.sql` |
+| Live not-held/holiday declarations + secure restoration | `backend/supabase/migrations/0005_class_cancellations.sql` |
 
 ### Notes section (dropdown inside dropdown)
 Subject dropdown > one dropdown per kind (Slides, Notes, PYQs...) > files. PYQs are split by exam.

@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Chips, Empty, fmtDate, href, cx } from "./ui";
 
-const TAGS = ["all", "clubs", "events", "scholarships", "academic" , "class" , "sports"];
+const TAGS = ["all", "events", "scholarships", "academic", "class"];
 const TAG_COLOR = { clubs: "text-[var(--clubs)]", events: "text-[var(--events)]", scholarships: "text-[var(--scholarships)]", academic: "text-[var(--academic)]", class: "text-[var(--class)]", sports: "text-[var(--sports)]" };
 
 /* One contact per line; phone numbers and emails become tap-to-call / tap-to-mail links. */
@@ -10,40 +10,73 @@ function Contact({ line }) {
   const mail = line.match(/[^\s@]+@[^\s@]+\.[^\s@]+/);
   const tel = line.match(/\+?\d[\d\s-]{7,}\d/);
   const link = mail ? "mailto:" + mail[0] : tel ? "tel:" + tel[0].replace(/[\s-]/g, "") : null;
-  return <li>{link ? <a className="text-accent" href={link}>{line}</a> : line}</li>;
+  return <li>{link ? <a className="font-medium text-accent hover:underline" href={link}>{line}</a> : line}</li>;
+}
+
+/* Shared editorial card; the campus-life board uses the compact treatment. */
+export function AnnouncementCard({ a, compact = false }) {
+  const featured = a.pinned && !compact;
+  return (
+    <article className={cx(
+      "group relative flex h-full flex-col overflow-hidden rounded-2xl border bg-card/80 p-5 backdrop-blur-xl transition duration-300 hover:-translate-y-1 hover:border-cyan-300/50 hover:shadow-[0_20px_50px_-24px_rgba(14,165,233,.65)]",
+      featured ? "border-cyan-300/60 bg-gradient-to-br from-sky-500/[0.12] via-card to-orange-400/[0.14] shadow-card ring-1 ring-orange-300/20 md:col-span-2" : a.pinned ? "border-orange-300/60 bg-gradient-to-br from-cyan-400/[0.07] to-orange-400/[0.09] shadow-card ring-1 ring-orange-300/15" : "border-line shadow-sm"
+    )}>
+      <span aria-hidden className={cx("pointer-events-none absolute -right-10 -top-12 size-36 rounded-full opacity-30 blur-3xl transition duration-300 group-hover:opacity-70", a.pinned ? "bg-orange-300/40" : "bg-cyan-300/30")} />
+      {a.pinned && <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-sky-500 via-cyan-300 to-orange-400" />}
+
+      <div className="relative flex h-full flex-col">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-mute">
+            <span className={cx("rounded-full border border-line bg-solid/50 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider", TAG_COLOR[a.tag] || "text-accent")}>{a.tag}</span>
+            <span className="font-medium">{fmtDate(a.date)}</span>
+          </div>
+          {a.pinned && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-orange-300/35 bg-orange-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-orange-500">
+              ✦ {featured ? "Featured" : "Pinned"}
+            </span>
+          )}
+        </div>
+
+        <h3 className={cx("mt-3 font-extrabold leading-snug tracking-tight text-ink", featured ? "text-2xl sm:text-3xl" : compact ? "text-base" : "text-lg")}>{a.title}</h3>
+        {a.body && <p className={cx("mt-2 whitespace-pre-line leading-relaxed text-mute", featured && "max-w-3xl")}>{a.body}</p>}
+
+        {(a.eventDate || a.eventTime || a.venue) && (
+          <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold text-ink">
+            {(a.eventDate || a.eventTime) && <span className="rounded-lg border border-line bg-solid/45 px-2.5 py-1.5">📅 {[a.eventDate && fmtDate(a.eventDate), a.eventTime].filter(Boolean).join(" · ")}</span>}
+            {a.venue && <span className="rounded-lg border border-line bg-solid/45 px-2.5 py-1.5">📍 {a.venue}</span>}
+          </div>
+        )}
+        {a.contacts && (
+          <ul className="mt-3 grid gap-1 rounded-xl border border-line bg-solid/40 px-3 py-2.5 text-xs">
+            {a.contacts.split("\n").map(l => l.trim()).filter(Boolean).map((l, k) => <Contact key={k} line={l} />)}
+          </ul>
+        )}
+        {a.link && (
+          <div className="mt-auto pt-4">
+            <a className="inline-flex items-center gap-2 rounded-xl border border-cyan-300/35 bg-solid/55 px-3.5 py-2 text-sm font-bold text-accent transition group-hover:border-cyan-300/60 group-hover:bg-cyan-400/10" href={href(a.link)} target="_blank" rel="noopener">
+              {a.linkLabel || "Open announcement"}<span aria-hidden className="transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">↗</span>
+            </a>
+          </div>
+        )}
+      </div>
+    </article>
+  );
 }
 
 export default function Announcements({ items, q }) {
   const [tag, setTag] = useState("all");
   const list = [...items]
+    .filter(a => a.tag !== "clubs" && a.tag !== "sports")
     .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.date.localeCompare(a.date))
     .filter(a => (tag === "all" || a.tag === tag) && `${a.title} ${a.body} ${a.tag} ${a.contacts || ""} ${a.venue || ""}`.toLowerCase().includes(q));
   return (
     <>
-      <Chips items={TAGS} value={tag} onPick={setTag} />
-      <div className="mt-4 grid gap-3">
-        {list.length ? list.map((a, i) => (
-          <article key={a.id || i} className={cx("rounded-2xl border bg-card p-5 shadow-card backdrop-blur", a.pinned ? "border-accent" : "border-line")}>
-            <div className="flex flex-wrap items-center gap-2 text-sm text-mute">
-              <span className={cx("rounded-full bg-soft px-2.5 py-0.5 text-xs font-bold uppercase", TAG_COLOR[a.tag] || "text-accent")}>{a.tag}</span>
-              {fmtDate(a.date)}{a.pinned && " · 📌 Pinned"}
-            </div>
-            <h3 className="mt-2 text-lg font-bold">{a.title}</h3>
-            {a.body && <p className="mt-1 text-mute">{a.body}</p>}
-            {(a.eventDate || a.eventTime || a.venue) && (
-              <p className="mt-2 text-sm font-semibold">
-                {(a.eventDate || a.eventTime) && <span className="mr-4">📅 {[a.eventDate && fmtDate(a.eventDate), a.eventTime].filter(Boolean).join(" · ")}</span>}
-                {a.venue && <span>📍 {a.venue}</span>}
-              </p>
-            )}
-            {a.contacts && (
-              <ul className="mt-2 grid gap-0.5 text-sm">
-                {a.contacts.split("\n").map(l => l.trim()).filter(Boolean).map((l, k) => <Contact key={k} line={l} />)}
-              </ul>
-            )}
-            {a.link && <a className="mt-3 inline-block font-semibold text-accent" href={href(a.link)} target="_blank" rel="noopener">{a.linkLabel || "Open"} ↗</a>}
-          </article>
-        )) : <Empty>No announcements found.</Empty>}
+      <div className="mb-5 flex flex-wrap items-center gap-3 rounded-2xl border border-white/70 bg-card/65 p-3 shadow-sm backdrop-blur-xl dark:border-sky-200/15">
+        <div className="min-w-0 flex-1"><Chips items={TAGS} value={tag} onPick={setTag} /></div>
+        <span className="whitespace-nowrap rounded-full bg-soft px-3 py-1.5 text-xs font-bold text-mute">{list.length} {list.length === 1 ? "update" : "updates"}</span>
+      </div>
+      <div className="grid items-stretch gap-4 md:grid-cols-2">
+        {list.length ? list.map((a, i) => <AnnouncementCard key={a.id || i} a={a} />) : <div className="md:col-span-2"><Empty>No announcements found.</Empty></div>}
       </div>
     </>
   );

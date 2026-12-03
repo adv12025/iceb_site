@@ -8,7 +8,7 @@ import { auth } from "./provider";
      status: "loading" (checking saved login) | "in" | "out"
      user:   { id, name, rollNo, email, role, createdAt, mustChangePassword } or null
      isCR:   true when the logged-in account is a class rep (role "cr")
-     openAuth("login" | "signup" | "forgot" | "password")  opens the dialog;  closeAuth() closes it
+     openAuth("login" | "signup" | "forgot" | "password" | "settings")  opens the dialog;  closeAuth() closes it
      (if user.mustChangePassword is true the dialog is forced open on "password" and cannot be closed: see AuthModal)
 */
 const Ctx = createContext(null);
@@ -37,6 +37,7 @@ export function AuthProvider({ children }) {
     signIn: async input => { const u = await auth.signIn(input); apply(u); return u; },
     signUp: async input => { const u = await auth.signUp(input); apply(u); return u; },
     changePassword: async input => { const u = await auth.changePassword(input); apply(u); return u; },
+    changeDisplayName: async name => { const u = await auth.updateDisplayName(name); apply(u); return u; },
     signOut: async () => { await auth.signOut(); apply(null); },
     resetPassword: input => auth.requestPasswordReset(input),
     /* CR-only tools: list students, reset a password, create an account, force password change */
@@ -46,6 +47,10 @@ export function AuthProvider({ children }) {
     setMustChange: (rollNo, flag) => auth.setMustChange(rollNo, flag),
     getSessionAttendance: sessionId => auth.getSessionAttendance(sessionId),
     saveSessionAttendance: (sessionId, absentUserIds) => auth.saveSessionAttendance(sessionId, absentUserIds),
+    addExtraClass: input => auth.addExtraClass(input),
+    deleteExtraClass: id => auth.deleteExtraClass(id),
+    cancelClass: input => auth.cancelClass(input),
+    deleteCancellation: id => auth.deleteCancellation(id),
   }), [user, status, dialog, apply]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

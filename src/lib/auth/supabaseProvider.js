@@ -9,6 +9,7 @@
    (backend/scripts/test-provider.mjs). The real client is made in supabaseClient.js. */
 import { AuthError, CODES } from "./errors";
 import { normRoll, validateChangePassword, validateLogIn } from "./validate";
+import { normalizeCancellation, normalizeExtraClass, validateCancellation, validateExtraClass } from "../extraClasses";
 
 export const emailFor = roll => `${normRoll(roll).toLowerCase()}@iceb.local`;
 
@@ -66,6 +67,19 @@ export function createSupabaseProvider(client) {
 
   async function signOut() {
     await client.auth.signOut().catch(() => {});
+  }
+
+  async function updateDisplayName(name) {
+    const displayName = (name || "").trim();
+    if (displayName.length > 40) throw new AuthError(CODES.INVALID, "Display name must be 40 characters or fewer.", "name");
+    const { data } = await client.auth.getSession();
+    const authUser = data?.session?.user;
+    if (!authUser) throw new AuthError(CODES.UNAVAILABLE, "You are not logged in. Please log in again.");
+    const { error } = await client.from("profiles").update({ display_name: displayName || null }).eq("id", authUser.id);
+    if (error) throw mapError(error, "Could not save your display name. Please try again.");
+    const user = await loadUser(authUser);
+    if (!user) throw new AuthError(CODES.UNAVAILABLE, "Name saved, but your profile could not be loaded. Log in again.");
+    return user;
   }
 
   /* Student changes their own password. We first check the current one by signing in again, then update.
@@ -129,6 +143,47 @@ export function createSupabaseProvider(client) {
     return Number(data) || 0;
   }
 
+  async function addExtraClass(input) {
+    const value = normalizeExtraClass(input);
+    const invalid = validateExtraClass(value);
+    if (invalid) throw new AuthError(CODES.INVALID, invalid);
+    const { data, error } = await client.rpc("add_extra_class", {
+      p_date: value.date,
+      p_course: value.course,
+      p_start_time: value.start,
+      p_end_time: value.end,
+      p_note: value.note || null,
+      p_tracker_only: value.trackerOnly,
+    });
+    if (error?.code === "23505") throw new AuthError(CODES.INVALID, "That class already exists at this date and start time.");
+    if (error) throw mapError(error, "Could not add the extra class. The database migration may be missing; please try again.");
+    return data;
+  }
+
+  async function deleteExtraClass(id) {
+    const { error } = await client.rpc("delete_extra_class", { p_id: id });
+    if (error) throw mapError(error, "Could not remove the extra class. Please try again.");
+  }
+
+  async function cancelClass(input) {
+    const value = normalizeCancellation(input);
+    const invalid = validateCancellation(value);
+    if (invalid) throw new AuthError(CODES.INVALID, invalid);
+    const { data, error } = await client.rpc("declare_class_cancellation", {
+      p_date: value.date,
+      p_course: value.course,
+      p_note: value.note || null,
+    });
+    if (error?.code === "23505") throw new AuthError(CODES.INVALID, "This class or day already has a no-class declaration.");
+    if (error) throw mapError(error, "Could not declare the no-class update. The database migration may be missing; please try again.");
+    return data;
+  }
+
+  async function deleteCancellation(id) {
+    const { error } = await client.rpc("delete_class_cancellation", { p_id: id });
+    if (error) throw mapError(error, "Could not restore this schedule. Please try again.");
+  }
+
   /* Tell the app when login state changes (this tab, or another tab). Returns an unsubscribe function. */
   function onChange(callback) {
     const { data } = client.auth.onAuthStateChange((_event, session) => {
@@ -141,5 +196,5 @@ export function createSupabaseProvider(client) {
     return () => data.subscription.unsubscribe();
   }
 
-  return { name: "supabase", getSession, signIn, signOut, changePassword, requestPasswordReset, signUp, listUsers, resetPassword, createUser, setMustChange, getSessionAttendance, saveSessionAttendance, onChange };
+  return { name: "supabase", getSession, signIn, signOut, changePassword, updateDisplayName, requestPasswordReset, signUp, listUsers, resetPassword, createUser, setMustChange, getSessionAttendance, saveSessionAttendance, addExtraClass, deleteExtraClass, cancelClass, deleteCancellation, onChange };
 }

@@ -158,11 +158,20 @@ export const myProvider = {
   signIn({ rollNo, password }),              // -> user               (rollNo arrives UPPERCASE, no spaces)
   signOut(),                                 // -> void
   changePassword({ current, next }),         // -> user               (checks `current`; clears mustChangePassword)
+  updateDisplayName(name),                   // -> user               (trimmed own display_name; empty means roll-number fallback)
   onChange(callback),                        // callback(user|null) when the session changes elsewhere; RETURN an unsubscribe function
 
   // CR-only official attendance (authorization must also be enforced by the database):
   getSessionAttendance(sessionId),           // -> [{ id, rollNo, name, status, official }]
   saveSessionAttendance(sessionId, absentUserIds), // -> number of official personal records saved
+
+  // CR-only live extra classes (public schedule read; authorization enforced in SQL):
+  addExtraClass(input),                        // -> new UUID; input: date, course, start, end, note, trackerOnly
+  deleteExtraClass(id),                        // -> void; idempotent
+
+  // CR-only not-held classes and whole-day holidays:
+  cancelClass({ date, course, note }),          // -> new UUID; course "*" or "" means whole day
+  deleteCancellation(id),                       // -> void; restores matching schedule classes
 
   // optional, only used if the matching switch in config.js is on:
   requestPasswordReset({ email }),           // resetMode: "email"    -> { sent: true }
