@@ -21,6 +21,7 @@ function lazy(load) {
     getSession: call("getSession"), signIn: call("signIn"), signOut: call("signOut"),
     changePassword: call("changePassword"), requestPasswordReset: call("requestPasswordReset"), signUp: call("signUp"),
     listUsers: call("listUsers"), resetPassword: call("resetPassword"), createUser: call("createUser"), setMustChange: call("setMustChange"),
+    getSessionAttendance: call("getSessionAttendance"), saveSessionAttendance: call("saveSessionAttendance"),
     onChange(callback) {
       let off, dead = false;
       get().then(p => { if (!dead) off = p.onChange(callback); });

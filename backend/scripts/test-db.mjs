@@ -66,20 +66,26 @@ try {
   console.log("1) test scaffolding (stand-in for Supabase's auth schema)");
   if (!apply("stub", join(sqlDir, "tests", "_supabase_stub.sql"))) throw new Error("stub");
 
-  const migrations = readdirSync(join(sqlDir, "migrations")).filter(f => f.endsWith(".sql")).sort();
-  for (const m of migrations) {
-    console.log(`2) migration ${m}`);
-    if (!apply(m, join(sqlDir, "migrations", m))) throw new Error(m);
-  }
-
-  const tests = readdirSync(join(sqlDir, "tests")).filter(f => f.endsWith(".test.sql")).sort();
-  for (const t of tests) {
-    console.log(`3) tests ${t}`);
+  const tests = new Set(readdirSync(join(sqlDir, "tests")).filter(f => f.endsWith(".test.sql")).sort());
+  const runTest = t => {
+    console.log(`   tests ${t}`);
     const r = psql(join(sqlDir, "tests", t));
     const lines = (r.stderr || "").split(/\r?\n/).map(l => l.replace(/^psql:.*?NOTICE:\s*/, "").trim()).filter(Boolean);
     lines.forEach(l => console.log("   " + l));
     if (r.status !== 0) { failed = true; throw new Error(t); }
+    tests.delete(t);
+  };
+
+  const migrations = readdirSync(join(sqlDir, "migrations")).filter(f => f.endsWith(".sql")).sort();
+  for (const m of migrations) {
+    console.log(`2) migration ${m}`);
+    if (!apply(m, join(sqlDir, "migrations", m))) throw new Error(m);
+    const matchingTest = m.replace(/\.sql$/, ".test.sql");
+    if (tests.has(matchingTest)) runTest(matchingTest);
   }
+
+  // Also support standalone test files that do not share a migration basename.
+  for (const t of [...tests].sort()) runTest(t);
 } catch (e) {
   failed = true;
 } finally {

@@ -26,17 +26,21 @@ export default function CalendarGrid({ selected, setSelected, timetable, changes
   const evDates = new Set(EVENTS.map(e => e.date));
 
   return (
-    <div className="rounded-2xl border border-line bg-card p-4 shadow-card backdrop-blur">
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+    <div className="rounded-2xl border border-line bg-card p-4 shadow-card sm:p-5">
+      <div className="mb-4">
+        <h2 className="text-lg font-bold text-ink">Academic calendar</h2>
+        <p className="mt-1 text-sm text-mute">Choose any date to review or update its classes.</p>
+      </div>
+      <div className="mb-4 grid grid-cols-5 gap-1 rounded-xl border border-line bg-solid p-1">
         {MONTHS.map(([k, label]) => (
-          <button key={k} onClick={() => setMonth(k)}
-            className={cx("rounded-full border px-3.5 py-1 text-sm font-semibold transition", month === k ? "border-transparent bg-gradient-to-br from-sky-600 to-cyan-500 text-white" : "border-line bg-solid hover:border-accent")}>
+          <button key={k} onClick={() => setMonth(k)} aria-pressed={month === k}
+            className={cx("rounded-lg px-2 py-2 text-sm font-semibold transition", month === k ? "bg-gradient-to-br from-sky-600 to-cyan-500 text-white" : "text-mute hover:bg-soft hover:text-ink")}>
             {label}
           </button>
         ))}
       </div>
-      <div className="grid grid-cols-7 gap-1.5 text-center">
-        {HEAD.map(h => <div key={h} className="pb-1 text-xs font-bold uppercase tracking-wider text-mute">{h}</div>)}
+      <div className="grid grid-cols-7 gap-1 rounded-xl border border-line bg-solid p-2 text-center sm:gap-1.5 sm:p-3">
+        {HEAD.map(h => <div key={h} className="pb-1 text-[10px] font-bold uppercase tracking-wide text-mute sm:text-xs">{h}</div>)}
         {Array.from({ length: lead }).map((_, i) => <div key={"l" + i} />)}
         {dates.map(d => {
           const info = dayInfo(d);
@@ -52,7 +56,7 @@ export default function CalendarGrid({ selected, setSelected, timetable, changes
           );
         })}
       </div>
-      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-mute">
+      <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5 text-[11px] text-mute">
         <span><i className="mr-1 inline-block size-2.5 rounded bg-solid ring-1 ring-line" />class day</span>
         <span><i className="mr-1 inline-block size-2.5 rounded bg-amber-500/40" />assessment</span>
         <span><i className="mr-1 inline-block size-2.5 rounded bg-rose-500/30" />holiday</span>

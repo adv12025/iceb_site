@@ -13,7 +13,7 @@ import SubjectStats from "./attendance/SubjectStats";
 import KeyDates from "./attendance/KeyDates";
 import DataTools from "./attendance/DataTools";
 
-/* Attendance tracker (DEMO): wires the pieces in ./attendance together.
+/* Attendance tracker: wires the pieces in ./attendance together.
    Logic lives in lib/attendance.js, storage in lib/useAttendance.js, dates in data/academic-calendar.js. */
 export default function Attendance({ timetable, changes }) {
   const { user, status, openAuth } = useAuth();
@@ -51,21 +51,26 @@ export default function Attendance({ timetable, changes }) {
 
   return (
     <>
-      <DemoBanner user={user} openAuth={openAuth} guestCount={att.guestCount} importGuest={att.importGuest} hasMarks={Object.keys(att.marks).length > 0} sync={att.sync} retrySync={att.retrySync} />
+      <DemoBanner user={user} sync={att.sync} retrySync={att.retrySync} />
       <Summary overall={overall} now={now} threshold={att.threshold} />
-      <div className="mb-5 grid gap-4 lg:grid-cols-[1.1fr_1fr]">
-        <DayMarker date={selected} setDate={setSelected} timetable={timetable} changes={changes} marks={att.marks} mark={att.mark} now={now} />
+      <div className="mb-6 grid gap-4 lg:grid-cols-[1.1fr_1fr]">
+        <DayMarker date={selected} setDate={setSelected} timetable={timetable} changes={changes} marks={att.marks} official={att.official} now={now} />
         <CalendarGrid selected={selected} setSelected={setSelected} timetable={timetable} changes={changes} marks={att.marks} now={now} />
       </div>
-      <h3 className="mb-3 text-sm font-bold uppercase tracking-widest text-mute">Subject by subject</h3>
-      <div className="mb-5"><SubjectStats per={per} threshold={att.threshold} markMany={att.markMany} /></div>
-      <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
+      <div className="mb-6">
+        <div className="mb-3">
+          <h3 className="text-lg font-bold text-ink">Attendance by subject</h3>
+          <p className="mt-1 text-sm text-mute">Your progress and what to focus on next.</p>
+        </div>
+        <SubjectStats per={per} threshold={att.threshold} />
+      </div>
+      <div className="grid items-stretch gap-4 lg:grid-cols-[1fr_1.2fr]">
         <KeyDates now={now} />
         <DataTools att={att} />
       </div>
-      <p className="mt-4 text-xs text-mute">
-        How it counts: each timetable entry is one class (a lab block counts once); no regular classes are assumed on assessment days;
-        past classes you have not marked count as missed; &quot;Not held&quot; removes a class from the totals. The {att.threshold}% limit is an assumption. Check your department&apos;s rule.
+      <p className="mt-4 rounded-xl border border-line bg-card px-4 py-3 text-xs leading-relaxed text-mute">
+        This tracker is view-only: your CR records and corrects every class. Each timetable entry counts once (a lab block counts once);
+        past classes without a record count as missed; &quot;Not held&quot; removes a class from the totals. The {att.threshold}% limit is a display preference. Check your department&apos;s rule.
       </p>
     </>
   );

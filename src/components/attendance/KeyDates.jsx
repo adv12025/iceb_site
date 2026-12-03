@@ -8,17 +8,20 @@ const when = d => (d === 0 ? "today" : d === 1 ? "tomorrow" : `in ${d} days`);
 export default function KeyDates({ now }) {
   const list = nextEvents(now, 7);
   return (
-    <div className="rounded-2xl border border-line bg-card p-4 shadow-card backdrop-blur">
-      <h3 className="mb-2 font-bold">Coming up</h3>
-      <ul className="grid gap-2">
+    <div className="h-full rounded-2xl border border-line bg-card p-4 shadow-card sm:p-5">
+      <div className="mb-4">
+        <h3 className="text-lg font-bold text-ink">Coming up</h3>
+        <p className="mt-1 text-sm text-mute">Important dates on your academic calendar.</p>
+      </div>
+      <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-solid">
         {list.map(e => (
-          <li key={e.date + e.label} className="flex items-start gap-3 text-sm">
+          <li key={e.date + e.label} className="flex items-start gap-3 px-3 py-2.5 text-sm">
             <i className={cx("mt-1.5 size-2.5 shrink-0 rounded-full", DOT[e.kind])} />
             <span className="flex-1">{e.label}</span>
             <span className="shrink-0 text-right text-mute">{fmtDay(e.date)}<br /><small>{when(e.days)}</small></span>
           </li>
         ))}
-        {!list.length && <li className="text-sm text-mute">Nothing left on this calendar.</li>}
+        {!list.length && <li className="px-3 py-4 text-sm text-mute">Nothing left on this calendar.</li>}
       </ul>
     </div>
   );

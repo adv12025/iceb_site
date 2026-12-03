@@ -106,6 +106,29 @@ export function createSupabaseProvider(client) {
   async function createUser(rollNo, password, name) { throw new AuthError(CODES.UNAVAILABLE, "Admin tools run from your computer: use backend/scripts/create-students.mjs --apply"); }
   async function setMustChange(rollNo, flag) { throw new AuthError(CODES.UNAVAILABLE, "Admin tools run from your computer: use backend/scripts/create-students.mjs --reset <rollNo>"); }
 
+  /* Official attendance RPCs repeat the CR check inside Postgres. Private
+     self-service marks are never returned by the roster read. */
+  async function getSessionAttendance(sessionId) {
+    const { data, error } = await client.rpc("get_session_attendance", { p_session_id: sessionId });
+    if (error) throw mapError(error, "Could not load this class attendance. Please try again.");
+    return (data || []).map(row => ({
+      id: row.user_id,
+      rollNo: row.roll_no,
+      name: row.display_name || row.roll_no,
+      status: row.status || null,
+      official: !!row.is_official,
+    }));
+  }
+
+  async function saveSessionAttendance(sessionId, absentUserIds) {
+    const { data, error } = await client.rpc("set_session_attendance", {
+      p_session_id: sessionId,
+      p_absent_user_ids: absentUserIds,
+    });
+    if (error) throw mapError(error, "Could not save attendance. Nothing was changed; please try again.");
+    return Number(data) || 0;
+  }
+
   /* Tell the app when login state changes (this tab, or another tab). Returns an unsubscribe function. */
   function onChange(callback) {
     const { data } = client.auth.onAuthStateChange((_event, session) => {
@@ -118,5 +141,5 @@ export function createSupabaseProvider(client) {
     return () => data.subscription.unsubscribe();
   }
 
-  return { name: "supabase", getSession, signIn, signOut, changePassword, requestPasswordReset, signUp, listUsers, resetPassword, createUser, setMustChange, onChange };
+  return { name: "supabase", getSession, signIn, signOut, changePassword, requestPasswordReset, signUp, listUsers, resetPassword, createUser, setMustChange, getSessionAttendance, saveSessionAttendance, onChange };
 }

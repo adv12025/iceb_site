@@ -12,6 +12,7 @@ import { AUTH } from "./config";
 import { DEMO_SEED } from "./demoSeed";
 import { AuthError, CODES } from "./errors";
 import { hashPassword, verifyPassword } from "./passwordHash";
+import { readOfficialAttendance, writeOfficialAttendance } from "../officialAttendance";
 import { normEmail, normRoll, validateChangePassword, validateLogIn, validateReset, validateSignUp } from "./validate";
 
 const USERS = "iceb-auth-users-v2";     // { [ROLLNO]: { id, name, rollNo, email, salt, hash, mustChange, createdAt } }
@@ -179,6 +180,36 @@ async function setMustChange(rollNo, flag) {
   return publicUser(updated);
 }
 
+/* Demo equivalent of the two official-attendance RPCs. The central record stores
+   a status only for accounts that existed when the CR saved the class. */
+async function getSessionAttendance(sessionId) {
+  const users = await listUsers();
+  const record = readOfficialAttendance()[sessionId];
+  return users.map(user => ({
+    ...user,
+    status: record?.marks?.[user.id] || null,
+    official: record?.marks?.[user.id] === "P" || record?.marks?.[user.id] === "A",
+  }));
+}
+
+async function saveSessionAttendance(sessionId, absentUserIds) {
+  const admin = await requireCR();
+  if (!/^\d{4}-\d{2}-\d{2}\|\d{2}:\d{2}\|.{1,80}$/.test(sessionId || "")) {
+    throw new AuthError(CODES.INVALID, "Choose a valid class session.");
+  }
+  const absent = new Set(absentUserIds || []);
+  const users = Object.values(read(USERS, {}));
+  if ([...absent].some(id => !users.some(user => user.id === id))) {
+    throw new AuthError(CODES.INVALID, "The absentee list contains an unknown account. Reload and try again.");
+  }
+  const marks = Object.fromEntries(users.map(user => [user.id, absent.has(user.id) ? "A" : "P"]));
+  writeOfficialAttendance({
+    ...readOfficialAttendance(),
+    [sessionId]: { marks, recordedBy: admin.id, updatedAt: new Date().toISOString() },
+  });
+  return users.length;
+}
+
 /* Called when the session changes in ANOTHER tab (log in/out there updates this tab too). Returns an unsubscribe function. */
 function onChange(callback) {
   const handler = e => { if (e.key === SESSION || e.key === null) getSession().then(callback); };
@@ -186,4 +217,4 @@ function onChange(callback) {
   return () => removeEventListener("storage", handler);
 }
 
-export const mockProvider = { name: "mock (this browser only)", getSession, signIn, signOut, changePassword, requestPasswordReset, signUp, listUsers, resetPassword, createUser, setMustChange, onChange };
+export const mockProvider = { name: "mock (this browser only)", getSession, signIn, signOut, changePassword, requestPasswordReset, signUp, listUsers, resetPassword, createUser, setMustChange, getSessionAttendance, saveSessionAttendance, onChange };

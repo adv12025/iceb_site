@@ -1,4 +1,5 @@
--- Tests for 0001_identity_and_attendance.sql. Runs on a throwaway local Postgres (see backend/scripts/test-db.mjs).
+-- Stage test for 0001_identity_and_attendance.sql. The runner executes this immediately after 0001;
+-- later migrations deliberately tighten these permissions, and have their own stage tests.
 -- Every check prints PASS, or stops the whole run with FAIL. Everything is rolled back at the end.
 --
 -- Cast: ASHA (student A), RAVI (student B), and an anonymous visitor who is not logged in.

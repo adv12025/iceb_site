@@ -160,6 +160,10 @@ export const myProvider = {
   changePassword({ current, next }),         // -> user               (checks `current`; clears mustChangePassword)
   onChange(callback),                        // callback(user|null) when the session changes elsewhere; RETURN an unsubscribe function
 
+  // CR-only official attendance (authorization must also be enforced by the database):
+  getSessionAttendance(sessionId),           // -> [{ id, rollNo, name, status, official }]
+  saveSessionAttendance(sessionId, absentUserIds), // -> number of official personal records saved
+
   // optional, only used if the matching switch in config.js is on:
   requestPasswordReset({ email }),           // resetMode: "email"    -> { sent: true }
   signUp({ name, rollNo, email, password }), // selfSignup: true      -> user
@@ -167,7 +171,7 @@ export const myProvider = {
 ```
 
 `user` is exactly:
-`{ id, name, rollNo, email, createdAt, mustChangePassword }` (strings; `email` may be `""`; `mustChangePassword` is a boolean).
+`{ id, name, rollNo, email, role, createdAt, mustChangePassword }` (`role` is `"student"` or `"cr"`; `email` may be `""`; `mustChangePassword` is a boolean).
 **Never** put a password, hash or token in it: it is passed around the whole UI.
 
 **Errors:** throw `new AuthError(code, "friendly message", optionalFieldName)` with a code from `errors.js`:
@@ -195,10 +199,7 @@ errors onto these codes so the screens never change.
    environment variables in the GitHub Actions workflow. Those two are meant to be public; protection comes from step 5.
 4. **Change one line in `provider.js`:** `export { supabaseProvider as auth } from "./supabaseProvider";`
 5. **Turn on database rules (row-level security)** so a user can only touch their own rows, and add login attempt limiting.
-6. **Move attendance to the database.** Replace the body of `src/lib/useAttendance.js` so it loads/saves `marks` for `userId`.
-   Keep the returned object identical (`marks, mark, markMany, reset, exportJSON, importJSON, threshold, setThreshold, guestCount, importGuest`)
-   and no component changes. Suggested table `attendance_marks(user_id, session_id, status, updated_at)` with the rule
-   "`user_id = auth.uid()`" for read and write.
+6. **Keep student attendance read-only.** `src/lib/useAttendance.js` loads and caches marks for `userId`, exports backups, and saves only the student's warning threshold. The CR writes official records through the database-enforced attendance RPCs in migrations 0002/0003. Students may `SELECT` only their own marks and cannot insert, update, delete, import, or erase them.
 7. `config.js`: `demoMode: false`, `demoSeed: false`. Delete `mockProvider.js`, `passwordHash.js`, `demoSeed.js` when nothing imports them.
 8. Run the checklist in section 9.
 

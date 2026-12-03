@@ -10,10 +10,10 @@ export const TONE = {
 };
 
 const Tile = ({ k, v, sub, tone }) => (
-  <div className="rounded-2xl border border-line bg-card p-4 shadow-card backdrop-blur">
-    <div className="text-xs font-bold uppercase tracking-widest text-mute">{k}</div>
-    <div className={cx("mt-1 text-3xl font-extrabold", tone)}>{v}</div>
-    <div className="mt-0.5 text-sm text-mute">{sub}</div>
+  <div className="rounded-xl border border-line bg-card p-4 shadow-sm">
+    <div className="text-[11px] font-bold uppercase tracking-wider text-mute">{k}</div>
+    <div className={cx("mt-2 text-2xl font-extrabold tracking-tight", tone || "text-ink")}>{v}</div>
+    <div className="mt-1 text-xs leading-relaxed text-mute">{sub}</div>
   </div>
 );
 
@@ -26,7 +26,7 @@ export default function Summary({ overall, now, threshold }) {
       <Tile k="Overall" v={overall.pct === null ? "–" : overall.pct.toFixed(1) + "%"} tone={tone} sub={`limit ${threshold}% · ${TONE[overall.status].label}`} />
       <Tile k="Classes attended" v={`${overall.P}/${overall.held}`} sub={`${overall.future} still to come this term`} />
       <Tile k="Working day" v={`${Math.min(dayNo, 70)}/70`} sub={`classes end ${new Date(CAL.lastClassDay + "T00:00:00Z").toLocaleDateString("en-IN", { timeZone: "UTC", day: "numeric", month: "short" })}`} />
-      <Tile k="Unmarked" v={overall.U} tone={overall.U ? "text-amber-500" : ""} sub={overall.U ? "counted as missed until marked" : "all caught up"} />
+      <Tile k="Unmarked" v={overall.U} tone={overall.U ? "text-amber-500" : ""} sub={overall.U ? "awaiting your CR's record" : "all classes recorded"} />
     </div>
   );
 }

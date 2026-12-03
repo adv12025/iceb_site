@@ -25,8 +25,8 @@ const ok = (name, cond, extra = "") => { if (cond) { pass++; console.log("  PASS
 const rejects = async (fn) => { try { await fn(); return null; } catch (e) { return e; } };
 
 /* ---- a fake Supabase client ---- */
-function fakeClient({ accounts = {}, profiles = {}, failWith = null } = {}) {
-  const calls = { signIn: [], update: [], signOut: 0 };
+function fakeClient({ accounts = {}, profiles = {}, failWith = null, rpcResults = {} } = {}) {
+  const calls = { signIn: [], update: [], signOut: 0, rpc: [] };
   let session = null;
   const listeners = [];
   const client = {
@@ -55,6 +55,12 @@ function fakeClient({ accounts = {}, profiles = {}, failWith = null } = {}) {
     },
     from(table) {
       return { select: () => ({ eq: (_c, id) => ({ maybeSingle: async () => ({ data: profiles[id] ?? null, error: null }) }) }) };
+    },
+    async rpc(name, args) {
+      calls.rpc.push({ name, args });
+      const result = rpcResults[name];
+      if (result && typeof result === "object" && ("data" in result || "error" in result)) return result;
+      return { data: result ?? null, error: null };
     },
     _listeners: listeners,
   };
@@ -150,6 +156,33 @@ console.log("session + changes");
   ok("unsubscribe removes the listener", c._listeners.length === 0);
   await p.signOut();
   ok("signOut clears the session", (await p.getSession()) === null);
+}
+
+console.log("official class attendance RPCs");
+{
+  const sid = "2026-10-09|08:30|Physics";
+  const c = fakeClient({ ...world(), rpcResults: {
+    get_session_attendance: [
+      { user_id: "u1", roll_no: "PILOT0001", display_name: null, status: "A", is_official: true },
+      { user_id: "u2", roll_no: "PILOT0002", display_name: "Ravi", status: "P", is_official: true },
+    ],
+    set_session_attendance: 2,
+  } });
+  const p = createSupabaseProvider(c);
+  const rows = await p.getSessionAttendance(sid);
+  ok("roster RPC maps database fields to the admin view model",
+    rows.length === 2 && rows[0].id === "u1" && rows[0].name === "PILOT0001" && rows[0].status === "A" && rows[0].official && rows[1].name === "Ravi");
+  ok("roster RPC does not expose raw database field names", !("user_id" in rows[0]) && !("display_name" in rows[0]));
+  const affected = await p.saveSessionAttendance(sid, ["u1"]);
+  const saved = c.calls.rpc.find(call => call.name === "set_session_attendance");
+  ok("save RPC sends the untouched canonical session ID and absent UUIDs",
+    affected === 2 && saved?.args.p_session_id === sid && saved.args.p_absent_user_ids.length === 1 && saved.args.p_absent_user_ids[0] === "u1");
+
+  const failed = createSupabaseProvider(fakeClient({ ...world(), rpcResults: {
+    get_session_attendance: { data: null, error: { message: "database unavailable" } },
+  } }));
+  const error = await rejects(() => failed.getSessionAttendance(sid));
+  ok("official attendance database errors use a friendly admin message", error instanceof AuthError && /Could not load this class attendance/.test(error.message));
 }
 
 console.log("closed doors");

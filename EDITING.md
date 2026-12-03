@@ -42,7 +42,7 @@ Use the admin tool (`ice-b-admin-next\Admin.bat`) for announcements, notes, link
 | Small card/label pieces | `schedule/parts.jsx` |
 | The logic (today's classes, next class, extras, IST time) | `lib/schedule.js` |
 
-### Login (accounts made by the CR, username = roll number; frontend done, backend not built yet): full guide in `docs/AUTH.md`
+### Login and admin (accounts made by the CR, username = roll number; Supabase live mode + browser demo): full guide in `docs/AUTH.md`
 | What you see / change | File |
 |---|---|
 | Rules: allowed email domain, roll number, password length, demo flag | `lib/auth/config.js` |
@@ -56,7 +56,7 @@ Use the admin tool (`ice-b-admin-next\Admin.bat`) for announcements, notes, link
 | The dialog + the three forms | `components/auth/AuthModal.jsx`, `LoginForm.jsx`, `SignupForm.jsx`, `ForgotForm.jsx` |
 | Top-bar Log in / avatar menu | `components/auth/UserMenu.jsx` |
 
-### Attendance tracker (demo: saved in the browser only, no login yet)
+### Attendance tracker (view-only for students; all records managed by the CR)
 | What you see | File |
 |---|---|
 | The "Attendance" buttons (top bar + under the search box) | `attendance/TrackerButton.jsx` |
@@ -64,13 +64,16 @@ Use the admin tool (`ice-b-admin-next\Admin.bat`) for announcements, notes, link
 | Wires the tracker together | `Attendance.jsx` |
 | Demo notice (delete when login arrives) | `attendance/DemoBanner.jsx` |
 | 4 headline numbers | `attendance/Summary.jsx` |
-| Mark one day's classes (Present / Absent / Not held) | `attendance/DayMarker.jsx` |
+| View one day's recorded classes (Present / Absent / Not held); no student editing | `attendance/DayMarker.jsx` |
 | Month calendar | `attendance/CalendarGrid.jsx` |
 | Per-subject bars + advice | `attendance/SubjectStats.jsx` |
 | "Coming up" list | `attendance/KeyDates.jsx` |
-| Backup / restore / erase / attendance limit | `attendance/DataTools.jsx` |
+| Download-only backup + attendance warning limit | `attendance/DataTools.jsx` |
 | All the maths (sessions, %, how many you can miss) | `lib/attendance.js` |
-| Where data is stored (swap this for the server when login exists) | `lib/useAttendance.js` |
+| View-only personal loader/cache + warning threshold preference | `lib/useAttendance.js`, `lib/attendanceRemote.js` |
+| CR date/class/absentee editor in `/admin` | `components/admin/AttendanceAdmin.jsx` |
+| Browser-only mirror of official records for demo mode | `lib/officialAttendance.js` |
+| Full-class CR RPCs + final student read-only database enforcement | `backend/supabase/migrations/0002_official_class_attendance.sql`, `0003_student_attendance_view_only.sql` |
 
 ### Notes section (dropdown inside dropdown)
 Subject dropdown > one dropdown per kind (Slides, Notes, PYQs...) > files. PYQs are split by exam.

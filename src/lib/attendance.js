@@ -66,7 +66,7 @@ export const hasStarted = (s, now) => s.date < now.date || (s.date === now.date 
 
 /* ---------- statistics ----------
    marks[sessionId] = "P" present | "A" absent | "X" class was not held.
-   Past classes with no mark count as NOT attended (shown as "unmarked") until you mark them. */
+   Past classes with no record count as NOT attended (shown as "unmarked") until the CR records them. */
 export function courseStats(sessions, marks, now, threshold) {
   const valid = sessions.filter(s => marks[s.id] !== "X");
   const held = valid.filter(s => hasStarted(s, now));

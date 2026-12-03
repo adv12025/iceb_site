@@ -3,10 +3,13 @@ import { useState, useCallback, useEffect } from "react";
 import { useAuth } from "@/lib/auth/AuthContext";
 import StudentCard from "@/components/admin/StudentCard";
 import CreateStudentForm from "@/components/admin/CreateStudentForm";
+import AttendanceAdmin from "@/components/admin/AttendanceAdmin";
+import { cx } from "@/components/ui";
 
-/* Admin dashboard: view all students, reset passwords, create accounts. CR only. */
-export default function AdminDashboard({ user, onSignOut }) {
-  const { listUsers, resetUserPassword, createUser, setMustChange, signOut } = useAuth();
+/* Admin dashboard: official daily attendance plus the existing account tools. CR only. */
+export default function AdminDashboard({ user, onSignOut, timetable, changes }) {
+  const { listUsers, resetUserPassword, createUser, setMustChange } = useAuth();
+  const [tab, setTab] = useState("attendance");
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState(null);   // { type: "ok" | "error", text: string }
@@ -26,7 +29,9 @@ export default function AdminDashboard({ user, onSignOut }) {
     }
   }, [listUsers]);
 
-  useEffect(() => { load(); }, [load]);
+  /* Attendance is the useful live landing page; account management is loaded
+     only when opened (some live account tools still use the local CR script). */
+  useEffect(() => { if (tab === "accounts") load(); }, [load, tab]);
 
   const notify = (type, text) => { setNotice({ type, text }); setTimeout(() => setNotice(null), 6000); };
 
@@ -67,58 +72,59 @@ export default function AdminDashboard({ user, onSignOut }) {
 
   return (
     <div className="min-h-screen bg-solid p-2 sm:p-4">
-      <div className="max-w-[760px] mx-auto">
-        {/* header bar */}
+      <div className="max-w-[900px] mx-auto">
         <div className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <h1 className="text-lg font-bold text-ink">Admin panel</h1>
-            <p className="text-sm text-mute">Class rep: <b>{user.name}</b> ({user.rollNo}) · {students.length} student{(students.length !== 1 ? "s" : "")}</p>
+            <p className="text-sm text-mute">Class rep: <b>{user.name}</b> ({user.rollNo}){tab === "accounts" && ` · ${students.length} student${students.length !== 1 ? "s" : ""}`}</p>
           </div>
-          <div className="flex gap-2">
-            <button onClick={() => setShowCreate(true)} className="rounded-xl border border-line bg-solid px-3.5 py-2 text-sm font-semibold text-accent hover:bg-soft">
-              + New student
-            </button>
-            <button onClick={load} className="rounded-xl border border-line bg-solid px-3.5 py-2 text-sm font-semibold text-accent hover:bg-soft">
-              Refresh
-            </button>
-            <button onClick={() => onSignOut()} className="rounded-xl border border-line bg-solid px-3.5 py-2 text-sm font-semibold text-rose-400 hover:bg-rose-500/10">
-              Log out
-            </button>
+          <div className="flex flex-wrap gap-2">
+            {tab === "accounts" && (
+              <>
+                <button onClick={() => setShowCreate(true)} className="rounded-xl border border-line bg-solid px-3.5 py-2 text-sm font-semibold text-accent hover:bg-soft">+ New student</button>
+                <button onClick={load} className="rounded-xl border border-line bg-solid px-3.5 py-2 text-sm font-semibold text-accent hover:bg-soft">Refresh</button>
+              </>
+            )}
+            <button onClick={() => onSignOut()} className="rounded-xl border border-line bg-solid px-3.5 py-2 text-sm font-semibold text-rose-400 hover:bg-rose-500/10">Log out</button>
           </div>
         </div>
 
-        {notice && (
-          <p className={`mb-4 rounded-xl px-3 py-2 text-sm ${
-            notice.type === "ok" ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30" : "bg-rose-500/10 text-rose-400 border border-rose-500/30"
-          }`} dangerouslySetInnerHTML={{ __html: notice.text }} />
-        )}
+        <div className="mb-4 flex rounded-xl border border-line bg-card p-1" role="tablist" aria-label="Admin tools">
+          {[["attendance", "Class attendance"], ["accounts", "Student accounts"]].map(([id, label]) => (
+            <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+              className={cx("flex-1 rounded-lg px-3 py-2 text-sm font-semibold transition", tab === id ? "bg-gradient-to-br from-sky-600 to-cyan-500 text-white" : "text-mute hover:bg-soft hover:text-ink")}>
+              {label}
+            </button>
+          ))}
+        </div>
 
-        {loading && (
-          <div className="rounded-xl border border-line bg-card p-6 text-center text-sm text-mute">Loading students…</div>
-        )}
+        {tab === "attendance" ? (
+          <AttendanceAdmin timetable={timetable} changes={changes} />
+        ) : (
+          <div role="tabpanel">
+            {notice && (
+              <p className={`mb-4 rounded-xl px-3 py-2 text-sm ${
+                notice.type === "ok" ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30" : "bg-rose-500/10 text-rose-400 border border-rose-500/30"
+              }`} dangerouslySetInnerHTML={{ __html: notice.text }} />
+            )}
 
-        {!loading && students.length === 0 && (
-          <div className="rounded-xl border border-line bg-card p-6 text-center text-sm text-mute">
-            No students yet. Create your first account below.
+            {loading && <div className="rounded-xl border border-line bg-card p-6 text-center text-sm text-mute">Loading students…</div>}
+
+            {!loading && students.length === 0 && (
+              <div className="rounded-xl border border-line bg-card p-6 text-center text-sm text-mute">No students yet. Create your first account below.</div>
+            )}
+
+            {!loading && students.length > 0 && (
+              <div className="space-y-2">
+                {students.map(s => (
+                  <StudentCard key={s.rollNo} student={s} onReset={() => handleReset(s.rollNo)}
+                    onForceChange={(flag) => handleForceChange(s.rollNo, flag)} busy={resetBusy.has(s.rollNo)} />
+                ))}
+              </div>
+            )}
+
+            {showCreate && <CreateStudentForm onDone={handleCreate} onCancel={() => setShowCreate(false)} className="mt-4" />}
           </div>
-        )}
-
-        {!loading && students.length > 0 && (
-          <div className="space-y-2">
-            {students.map(s => (
-              <StudentCard
-                key={s.rollNo}
-                student={s}
-                onReset={() => handleReset(s.rollNo)}
-                onForceChange={(flag) => handleForceChange(s.rollNo, flag)}
-                busy={resetBusy.has(s.rollNo)}
-              />
-            ))}
-          </div>
-        )}
-
-        {showCreate && (
-          <CreateStudentForm onDone={handleCreate} onCancel={() => setShowCreate(false)} className="mt-4" />
         )}
       </div>
     </div>

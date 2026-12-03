@@ -36,10 +36,14 @@ backend/
 │   └── create-students.mjs            CR tool: creates accounts from your roster (dry run by default), resets one password
 └── supabase/
     ├── migrations/
-    │   └── 0001_identity_and_attendance.sql    THE DATABASE DESIGN (tables + security rules). Numbered; never edit an applied one, add 0002...
+    │   ├── 0001_identity_and_attendance.sql    identity + attendance tables (never edit an applied migration)
+    │   ├── 0002_official_class_attendance.sql  CR daily absentee editor + official-record locks
+    │   └── 0003_student_attendance_view_only.sql removes every student attendance-mark write
     └── tests/
         ├── _supabase_stub.sql                  test-only imitation of Supabase's login tables (never run on real Supabase)
-        └── 0001_identity_and_attendance.test.sql   the security tests (Asha, Ravi and an anonymous visitor try to break the rules)
+        ├── 0001_identity_and_attendance.test.sql   stage 1 identity and personal-row security tests
+        ├── 0002_official_class_attendance.test.sql stage 2 CR saves and official-lock tests
+        └── 0003_student_attendance_view_only.test.sql final view-only and write-block tests
 ```
 
 ## Run the tests (any time, nothing is installed or changed)
@@ -60,11 +64,15 @@ Three tables, all with **row-level security ON**: a student can only ever see an
 | Table | One row per | Who can do what |
 |---|---|---|
 | `profiles` | student | student: **read own row only**. Nobody but the CR's script (service role) can create or edit |
-| `attendance_marks` | (student, class session) | student: read / add / change / delete **own rows only**. Status `P` present, `A` absent, `X` class not held. Max 600 rows per student |
+| `attendance_marks` | (student, class session) | student: **read own rows only**; no direct writes (including legacy rows). CR alone writes through secure RPCs. Status `P` present, `A` absent, `X` class not held |
 | `attendance_settings` | student | student: read / save **own** attendance limit (50-100) |
 
 `profiles` columns: `id` (matches the login account), `roll_no` (unique, 6-12 capital letters/digits), `name`, `email` (optional),
 `role` (`student` or `cr`), `must_change_password` (true until the student picks their own password), `created_at`.
+
+### CR official attendance (migrations 0002 and 0003)
+
+At `/admin`, the CR chooses a date and scheduled/extra class, then ticks only absentees. One atomic RPC saves `A` for those accounts and `P` for every other current profile. Reopening the same class loads the saved list so it can be corrected and saved again. Students see their records in a completely view-only personal tracker; migration 0003 removes direct student writes even for legacy unofficial rows and past self-marks. Unrecorded classes stay unrecorded until the CR submits them. The roster RPC never exposes students' unofficial marks. Run the migration-stage database tests after every SQL change.
 
 ### How "username = roll number" works
 Supabase Auth wants an email. Each student's account email is **`<roll number in lowercase>@iceb.local`** (not a real mailbox, never
@@ -99,8 +107,8 @@ What is left is the part only you can do, because it touches your account and yo
 
 ### A. Load the design into your project
 1. Supabase dashboard -> your project -> left menu **SQL Editor** -> **New query**.
-2. Open `backend/supabase/migrations/0001_identity_and_attendance.sql` in Notepad or VS Code, copy **everything**, paste it into the editor, click **Run**.
-3. You should see "Success". Then open **Table Editor**: three tables (`profiles`, `attendance_marks`, `attendance_settings`), each marked **RLS enabled**. If something errors, send me the red message.
+2. Apply `backend/supabase/migrations/0001_identity_and_attendance.sql`, `0002_official_class_attendance.sql`, and `0003_student_attendance_view_only.sql` **in that order**. Open each in Notepad or VS Code, copy everything, paste it into the editor, and click **Run**. On an existing project, run only the migrations not applied previously (never re-run an applied migration).
+3. You should see "Success" after each migration. Migration 0002 enables the `/admin` daily attendance editor; 0003 makes all student attendance marks read-only at the database level. Then open **Table Editor**: three tables (`profiles`, `attendance_marks`, `attendance_settings`), each marked **RLS enabled**. If something errors, send me the red message.
 
 ### B. Put your secret settings on your PC (never in chat or git)
 1. Copy `backend/.env.example` to `backend/.env.local`.

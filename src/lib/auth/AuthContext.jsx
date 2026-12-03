@@ -44,6 +44,8 @@ export function AuthProvider({ children }) {
     resetUserPassword: (rollNo) => auth.resetPassword(rollNo),
     createUser: (rollNo, password, name) => auth.createUser(rollNo, password, name),
     setMustChange: (rollNo, flag) => auth.setMustChange(rollNo, flag),
+    getSessionAttendance: sessionId => auth.getSessionAttendance(sessionId),
+    saveSessionAttendance: (sessionId, absentUserIds) => auth.saveSessionAttendance(sessionId, absentUserIds),
   }), [user, status, dialog, apply]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
