@@ -26,7 +26,7 @@ export default function TypeGroup({ group, subject, forceOpen }) {
   const exams = group.kind === "pyq" ? groupByExam(real) : [];
   const courseGroups = group.kind === "slides" || group.kind === "notes" ? groupByCourseMaterial(real) : null;
   const currentCycle = courseGroups?.find(c => c.cycle === cycle) || courseGroups?.[0];
-  const nextCycle = currentCycle ? courseGroups[(courseGroups.indexOf(currentCycle) + 1) % courseGroups.length].cycle : null;
+/* CT1, CT2, and End Sem remain separately selectable at all times. */
   return (
     <details open={forceOpen || undefined} className="group/t rounded-xl border border-line bg-solid/60">
       <summary className="flex cursor-pointer items-center gap-2 px-3 py-2.5 font-medium">
@@ -38,18 +38,19 @@ export default function TypeGroup({ group, subject, forceOpen }) {
       <div className="grid gap-3 border-t border-line p-3">
         {courseGroups ? (
           <div className="overflow-hidden rounded-xl border border-line bg-card/50">
-            <div className="flex flex-wrap items-center gap-2 border-b border-line bg-solid/50 px-3 py-2.5">
-              <span className="min-w-0 flex-1">
-                <b className="text-sm text-ink">{currentCycle.cycle}</b>
-                <small className="ml-2 text-xs text-mute">{currentCycle.cycle === "End Sem" ? "End of semester" : `Cycle Test ${currentCycle.cycle.slice(-1)}`}</small>
-              </span>
-              <span className="rounded-full bg-soft px-2 py-0.5 text-xs font-bold text-accent">{currentCycle.items.length} files</span>
-              <button type="button" onClick={() => setCycle(nextCycle)}
-                className="rounded-lg border border-cyan-300/40 bg-solid px-3 py-1.5 text-xs font-bold text-accent transition hover:bg-cyan-400/10">
-                Switch to {nextCycle}
-              </button>
+            <div className="border-b border-line bg-solid/50 px-3 py-3">
+              <div className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-card p-1" role="tablist" aria-label={`${group.label} cycle test folders`}>
+                {courseGroups.map(folder => (
+                  <button key={folder.cycle} type="button" role="tab" aria-selected={cycle === folder.cycle} onClick={() => setCycle(folder.cycle)}
+                    className={`rounded-lg px-2 py-2 text-xs font-bold transition sm:text-sm ${cycle === folder.cycle ? "bg-gradient-to-br from-sky-600 to-cyan-500 text-white shadow-sm" : "text-mute hover:bg-soft hover:text-ink"}`}>
+                    <span className="block">{folder.cycle}</span>
+                    <span className={`mt-0.5 block text-[10px] font-medium ${cycle === folder.cycle ? "text-white/85" : "text-mute"}`}>{folder.items.length} {folder.items.length === 1 ? "file" : "files"}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 text-center text-xs text-mute">{currentCycle.cycle === "End Sem" ? "End of semester" : `Cycle Test ${currentCycle.cycle.slice(-1)}`}</p>
             </div>
-            <div className="grid gap-4 p-3">
+            <div className="grid gap-4 p-3" role="tabpanel" aria-label={currentCycle.cycle}>
               {currentCycle.items.length ? currentCycle.units.map(unit => (
                 <section key={unit.label}>
                   <div className="mb-2 flex items-center gap-2">

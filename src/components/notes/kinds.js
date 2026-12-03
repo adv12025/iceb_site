@@ -56,7 +56,7 @@ export function groupByCourseMaterial(items) {
     if (!units.has(unit)) units.set(unit, []);
     units.get(unit).push(item);
   }
-  const cycleNames = ["CT1", "CT2", ...(cycles.has("End Sem") ? ["End Sem"] : [])];
+  const cycleNames = ["CT1", "CT2", "End Sem"];
   return cycleNames.map(cycle => {
     const units = cycles.get(cycle) || new Map();
     return {
