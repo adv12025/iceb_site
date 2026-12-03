@@ -227,6 +227,8 @@
       "code": "MEIR11",
       "type": "slides",
       "title": "MATERIAL VIDEO",
+      "cycle": "CT2",
+      "unit": "Unit 0",
       "url": "files/mw52aqar_MATERIAL_VIDEO.pptx"
     },
     {
@@ -238,7 +240,7 @@
       "title": "01 01 Stone v1",
       "url": "files/mx82lkv8_01-01_Stone_v1.pdf",
       "cycle": "CT1",
-      "unit": "UNIT1"
+      "unit": "Unit 1"
     },
     {
       "id": "mx82xciqcw0",
