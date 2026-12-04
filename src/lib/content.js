@@ -69,7 +69,15 @@ export async function loadSheet(base) {
     if (r.title) s.items.push({ type: (r.type || "notes").toLowerCase(), title: r.title, url: r.url, cycle: r.cycle || r.ct || "", unit: r.unit || "" });
   });
   return {
-    announcements: ann ? ann.filter(r => r.title).map(r => ({ date: isoDate(r.date), tag: (r.tag || "academic").toLowerCase(), pinned: /^(true|yes|1|y)$/i.test(r.pinned), title: r.title, body: r.body, link: r.link })) : base.announcements,
+    announcements: ann ? ann.filter(r => r.title).map(r => ({
+      date: isoDate(r.date), tag: (r.tag || "academic").toLowerCase(), pinned: /^(true|yes|1|y)$/i.test(r.pinned), title: r.title, body: r.body, link: r.link,
+      ...(r.linklabel ? { linkLabel: r.linklabel } : {}),
+      ...(r.contacts ? { contacts: r.contacts } : {}),
+      ...(r.clubid || r.club_id ? { clubId: r.clubid || r.club_id } : {}),
+      ...(r.eventdate ? { eventDate: isoDate(r.eventdate) } : {}),
+      ...(r.eventtime ? { eventTime: r.eventtime } : {}),
+      ...(r.venue ? { venue: r.venue } : {}),
+    })) : base.announcements,
     notes: notes ? [...sems].map(([semester, subs]) => ({ semester, subjects: [...subs.values()] })) : base.notes,
     links: links ? links.filter(r => r.name).map(r => ({ group: r.group || "Links", icon: r.icon || "🔗", name: r.name, desc: r.desc, url: r.url })) : base.links,
     changes: chg ? chg.filter(r => r.date).map(r => ({ date: isoDate(r.date), course: r.course || "*", action: (r.action || "note").toLowerCase(), note: r.note })) : base.changes,

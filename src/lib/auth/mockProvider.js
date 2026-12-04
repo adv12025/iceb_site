@@ -22,6 +22,7 @@ const SESSION = "iceb-auth-session-v2"; // { userId }
 const ASSESSMENT_WINDOWS = "iceb-assessment-windows-v1"; // { CT1: boolean, CT2: boolean }
 const ASSESSMENT_MARKS = "iceb-assessment-marks-v1";   // { [userId]: { CT1: marks, CT2: marks } }
 const ASSESSMENT_CONFIG = "iceb-assessment-config-v1"; // { CT1: configRows, CT2: configRows }; inactive raw marks survive
+const CLUB_PINS = "iceb-club-pins-v1:";               // per-account key; only that account's string IDs are read
 
 const read = (key, fallback) => {
   try { return JSON.parse(localStorage.getItem(key) ?? "null") ?? fallback; } catch { return fallback; }
@@ -369,6 +370,27 @@ function demoResult(user, assessment) {
   }, assessment);
 }
 
+/* Browser-only equivalent of the personal pin RPCs. Each account owns a
+   separate localStorage key, so reads and writes can never select another user. */
+async function getClubPins() {
+  const user = await activeParticipant();
+  const saved = read(CLUB_PINS + user.id, []);
+  return Array.isArray(saved) ? [...new Set(saved.filter(id => typeof id === "string"))].sort() : [];
+}
+
+async function toggleClubPin(clubId) {
+  const user = await activeParticipant();
+  const id = String(clubId ?? "").trim();
+  if (!id || id.length > 80 || /[\u0000-\u001f\u007f]/.test(id)) {
+    throw new AuthError(CODES.INVALID, "Choose a valid club before pinning it.");
+  }
+  const pins = await getClubPins();
+  const pinned = !pins.includes(id);
+  const next = pinned ? [...pins, id].sort() : pins.filter(pin => pin !== id);
+  write(CLUB_PINS + user.id, next);
+  return { clubId: id, pinned };
+}
+
 async function getAssessmentResult(assessment) {
   const user = await activeParticipant();
   if (!isAssessmentResult(assessment)) throw new AuthError(CODES.INVALID, "Choose CT1, CT2, or cumulative results.");
@@ -428,4 +450,4 @@ function onChange(callback) {
   return () => removeEventListener("storage", handler);
 }
 
-export const mockProvider = { name: "mock (this browser only)", getSession, signIn, signOut, changePassword, updateDisplayName, requestPasswordReset, signUp, listUsers, resetPassword, createUser, setMustChange, getSessionAttendance, saveSessionAttendance, addExtraClass, deleteExtraClass, cancelClass, deleteCancellation, getAssessmentResult, submitAssessmentMarks, getAssessmentWindows, setAssessmentOpen, getAssessmentConfig, updateAssessmentCourses, onChange };
+export const mockProvider = { name: "mock (this browser only)", getSession, signIn, signOut, changePassword, updateDisplayName, requestPasswordReset, signUp, listUsers, resetPassword, createUser, setMustChange, getSessionAttendance, saveSessionAttendance, addExtraClass, deleteExtraClass, cancelClass, deleteCancellation, getAssessmentResult, submitAssessmentMarks, getAssessmentWindows, setAssessmentOpen, getAssessmentConfig, updateAssessmentCourses, getClubPins, toggleClubPin, onChange };

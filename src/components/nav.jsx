@@ -3,6 +3,7 @@
 export const NAV = [
   ["schedule", "Schedule"],
   ["announcements", "Announcements"],
+  ["clubs", "Clubs", "/clubs"],
   ["notes", "Notes"],
   ["archive", "Archive", "/archive"],
   ["links", "Links"],
@@ -14,4 +15,5 @@ export const ic = {
   notes: <path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2 2 2 0 0 0 2 2h13" />,
   archive: <><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M8 6v4M16 6v4M3 12h18" /><path d="M7 18v-4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v4" /></>,
   links: <><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1" /><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" /></>,
+  clubs: <><circle cx="9" cy="8" r="3" /><path d="M3 20v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2M16 4.5a3 3 0 0 1 0 7M18 13a5 5 0 0 1 3 4.6V20" /></>,
 };

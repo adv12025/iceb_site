@@ -22,10 +22,12 @@ for (const f of ["errors.js", "validate.js", "config.js", "demoSeed.js", "passwo
 writeFileSync(join(tmp, "extraClasses.js"), readFileSync(join(src, "..", "extraClasses.js"), "utf8").replace('from "./auth/config"', 'from "./config.js"'));
 writeFileSync(join(tmp, "officialAttendance.js"), readFileSync(join(src, "..", "officialAttendance.js"), "utf8"));
 writeFileSync(join(tmp, "assessment.js"), readFileSync(join(src, "..", "assessment.js"), "utf8"));
+writeFileSync(join(tmp, "clubs.js"), readFileSync(join(src, "..", "..", "data", "clubs.js"), "utf8"));
 const { createSupabaseProvider, emailFor } = await import(pathToFileURL(join(tmp, "supabaseProvider.js")).href);
 const { mockProvider } = await import(pathToFileURL(join(tmp, "mockProvider.js")).href);
 const { AuthError, CODES } = await import(pathToFileURL(join(tmp, "errors.js")).href);
 const { ASSESSMENTS, assessmentCourses, normalizeAssessmentResult, validateAssessmentCourseSelection, validateAssessmentMarks } = await import(pathToFileURL(join(tmp, "assessment.js")).href);
+const { CLUBS, CLUB_CATEGORIES, CLUB_SOURCE, clubById } = await import(pathToFileURL(join(tmp, "clubs.js")).href);
 
 let pass = 0, fail = 0;
 const ok = (name, cond, extra = "") => { if (cond) { pass++; console.log("  PASS ", name); } else { fail++; console.log("  FAIL ", name, extra); } };
@@ -113,6 +115,24 @@ console.log("assessment configuration + form validation");
 
 console.log("emailFor");
 ok("roll number becomes lowercase iceb.local email", emailFor(" pilot0001 ") === "pilot0001@iceb.local");
+
+console.log("official club directory dataset");
+{
+  const ids = CLUBS.map(club => club.id);
+  const advisors = CLUBS.flatMap(club => club.advisors);
+  ok("directory contains exactly 35 clubs with 36 advisor contacts",
+    CLUBS.length === 35 && advisors.length === 36);
+  ok("club IDs are unique nonblank strings and category buttons cover the source categories",
+    new Set(ids).size === 35 && ids.every(id => typeof id === "string" && id.trim() === id && id.length > 0)
+      && CLUB_CATEGORIES.join(",") === "all,technical,cultural,social"
+      && CLUBS.every(club => CLUB_CATEGORIES.includes(club.category)));
+  ok("every advisor contact contains only nonempty strings and source metadata is explicit",
+    advisors.every(advisor => Object.keys(advisor).sort().join(",") === "department,email,name,phone"
+      && Object.values(advisor).every(value => typeof value === "string" && value.length > 0))
+      && ["title", "authority", "date"].every(key => typeof CLUB_SOURCE[key] === "string" && CLUB_SOURCE[key].length > 0));
+  ok("clubById resolves exactly the canonical club and never an arbitrary tagged announcement target",
+    clubById("enrich") === CLUBS.find(club => club.id === "enrich") && clubById("clubs") === undefined && clubById("missing") === undefined);
+}
 
 console.log("signIn");
 {
@@ -271,6 +291,35 @@ console.log("extra class admin RPCs");
   } }));
   const duplicate = await rejects(() => duplicateProvider.addExtraClass({ date: "2026-12-06", course: "Physics", start: "13:30", end: "14:20" }));
   ok("duplicate slots receive a friendly explanation", duplicate instanceof AuthError && /already exists/.test(duplicate.message));
+}
+
+console.log("personal club pin RPCs");
+{
+  const c = fakeClient({ ...world(), rpcResults: {
+    get_my_club_pins: [{ club_id: "180dc", user_id: "must-not-leak" }, { club_id: "enrich" }],
+    toggle_club_pin: { club_id: "enrich", pinned: true, user_id: "must-not-leak" },
+  } });
+  const p = createSupabaseProvider(c);
+  const pins = await p.getClubPins();
+  const read = c.calls.rpc.find(call => call.name === "get_my_club_pins");
+  ok("pin reader calls get_my_club_pins without an account argument and maps only club_id strings",
+    read && Object.keys(read.args || {}).length === 0 && JSON.stringify(pins) === JSON.stringify(["180dc", "enrich"])
+      && !JSON.stringify(pins).includes("must-not-leak"));
+  const toggled = await p.toggleClubPin("  enrich  ");
+  const toggle = c.calls.rpc.find(call => call.name === "toggle_club_pin");
+  ok("pin toggle calls toggle_club_pin with only the trimmed p_club_id and maps a safe camel-case result",
+    toggle && Object.keys(toggle.args).join(",") === "p_club_id" && toggle.args.p_club_id === "enrich"
+      && Object.keys(toggled).join(",") === "clubId,pinned" && toggled.clubId === "enrich" && toggled.pinned === true
+      && !("user_id" in toggled));
+  const beforeInvalid = c.calls.rpc.filter(call => call.name === "toggle_club_pin").length;
+  const invalid = await rejects(() => p.toggleClubPin("bad\u0000club"));
+  ok("malformed club IDs are refused before a toggle RPC",
+    invalid instanceof AuthError && invalid.code === CODES.INVALID && c.calls.rpc.filter(call => call.name === "toggle_club_pin").length === beforeInvalid);
+  const forbidden = await rejects(() => createSupabaseProvider(fakeClient({ ...world(), rpcResults: {
+    get_my_club_pins: { data: null, error: { code: "42501", message: "an active signed-in profile is required" } },
+  } })).getClubPins());
+  ok("inactive pin readers receive the existing safe active-profile explanation",
+    forbidden instanceof AuthError && /active student profile/.test(forbidden.message) && !/signed-in profile is required/.test(forbidden.message));
 }
 
 console.log("private subject-wise assessment result RPCs");
@@ -655,6 +704,49 @@ console.log("demo subject cohorts, ceil grades, ties and cumulative independence
     decimalFirst.score === 0.3 && decimalSecond.score === 0.3 && decimalFirst.rank === decimalSecond.rank
       && decimalFirst.tiedWithYou === 2 && decimalFirst.othersWithScore === 1
       && decimalSecond.tiedWithYou === 2 && decimalSecond.othersWithScore === 1);
+
+  if (previousStorage) Object.defineProperty(globalThis, "localStorage", previousStorage);
+  else delete globalThis.localStorage;
+}
+
+console.log("browser-only personal club pins");
+{
+  const storage = new Map();
+  const previousStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+    getItem: key => storage.has(key) ? storage.get(key) : null,
+    setItem: (key, value) => storage.set(key, String(value)),
+    removeItem: key => storage.delete(key),
+  } });
+  storage.set("iceb-auth-users-v2", JSON.stringify({
+    DEMOA: { id: "pin-a", name: "Demo A", rollNo: "DEMOA", role: "student" },
+    DEMOB: { id: "pin-b", name: "Demo B", rollNo: "DEMOB", role: "student" },
+    INACTIVE: { id: "pin-off", name: "Inactive", rollNo: "INACTIVE", role: "student", isActive: false },
+  }));
+  const as = id => storage.set("iceb-auth-session-v2", JSON.stringify({ userId: id }));
+  as("pin-a");
+  const empty = await mockProvider.getClubPins();
+  const first = await mockProvider.toggleClubPin("  enrich  ");
+  ok("demo pins start empty and use the same trimmed toggle response as the live provider",
+    empty.length === 0 && first.clubId === "enrich" && first.pinned === true);
+  const storedA = JSON.parse(storage.get("iceb-club-pins-v1:pin-a"));
+  ok("demo storage contains only the current account's sorted string pin set",
+    JSON.stringify(storedA) === JSON.stringify(["enrich"]) && !JSON.stringify(storedA).includes("pin-a") && !storage.has("iceb-club-pins-v1:pin-b"));
+  as("pin-b");
+  const otherInitially = await mockProvider.getClubPins();
+  const other = await mockProvider.toggleClubPin("enrich");
+  ok("another demo account cannot read the first set and can independently pin the same club",
+    otherInitially.length === 0 && other.pinned === true && JSON.stringify(await mockProvider.getClubPins()) === JSON.stringify(["enrich"]));
+  as("pin-a");
+  const repeated = await mockProvider.toggleClubPin("enrich");
+  ok("repeated demo toggle unpins only the caller without changing another account",
+    repeated.pinned === false && (await mockProvider.getClubPins()).length === 0
+      && JSON.parse(storage.get("iceb-club-pins-v1:pin-b"))[0] === "enrich");
+  as("pin-off");
+  const forbidden = await rejects(() => mockProvider.getClubPins());
+  ok("inactive demo accounts cannot read or mutate pins under activeParticipant",
+    forbidden instanceof AuthError && forbidden.code === CODES.INVALID
+      && (await rejects(() => mockProvider.toggleClubPin("enrich"))) instanceof AuthError);
 
   if (previousStorage) Object.defineProperty(globalThis, "localStorage", previousStorage);
   else delete globalThis.localStorage;

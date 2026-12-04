@@ -11,7 +11,8 @@ Use the admin tool (`ice-b-admin-next\Admin.bat`) for announcements, notes, link
 | What | File |
 |---|---|
 | Site title, subtitle, footer contact, WhatsApp link, Google Sheet ID | `src/data/site.js` |
-| Built-in announcements | `src/data/announcements.js` |
+| Built-in announcements (optional `clubId` links an item to exactly one club) | `src/data/announcements.js` |
+| Official club names/categories/advisor contacts and notice metadata (do not invent descriptions/events) | `src/data/clubs.js` |
 | Subjects and notes slots per semester | `src/data/notes.js` |
 | Optional CT1/CT2 + unit mapping for existing note IDs | `src/data/note-groups.js` |
 | Quick links (portals etc.) | `src/data/links.js` |
@@ -26,7 +27,9 @@ Use the admin tool (`ice-b-admin-next\Admin.bat`) for announcements, notes, link
 | Top bar (logo, menu, dark mode button) | `Header.jsx` |
 | Menu links + section icons | `nav.jsx` |
 | Big title + search box | `Hero.jsx` |
-| Dedicated top-right Clubs & Sports announcement panel | `ClubSportsPanel.jsx` |
+| Dedicated top-right Clubs & Sports announcement panel + directory CTA | `ClubSportsPanel.jsx` |
+| Public `/clubs/` search/filter/directory, advisor details and exact club-only feeds | `clubs/ClubDirectory.jsx`, `clubs/ClubDetailsModal.jsx` |
+| Signed-in pin buttons | `clubs/ClubPinButton.jsx`, `lib/useClubPins.js` |
 | Footer | `Footer.jsx` |
 | Background glow | `Background.jsx` |
 | Announcement cards | `Announcements.jsx` |
@@ -106,6 +109,6 @@ Subject dropdown > one dropdown per kind (Slides, Notes, PYQs...) > files. Slide
 To add a new kind (e.g. "tutorial"): add one line to `KINDS` in `notes/kinds.js`. Unknown kinds still show up under their own name.
 
 ## Other
-- `lib/content.js`: merges built-in data + admin content (+ optional Google Sheet).
+- `lib/content.js`: merges built-in data + admin content (+ optional Google Sheet). Club feeds match `announcement.clubId === club.id` exactly; an announcement tagged only `clubs` remains general. Sheets may supply `clubId`, `eventDate`, `eventTime`, `venue`, `contacts` and `linkLabel` columns without creating a new announcements database.
 - `app/globals.css`: colours and theme. `app/layout.jsx`: page title / fonts.
 - Colours and spacing are Tailwind classes written directly in each component.

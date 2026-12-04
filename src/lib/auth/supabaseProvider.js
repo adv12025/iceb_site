@@ -245,6 +245,31 @@ export function createSupabaseProvider(client) {
     if (error) throw mapError(error, "Could not save assessment subjects. Nothing was changed; please try again.");
   }
 
+  /* Personal club pins: both RPCs derive the account from the verified session.
+     Only canonical club IDs cross this boundary; no leaderboard or user data. */
+  async function getClubPins() {
+    const { data, error } = await client.rpc("get_my_club_pins");
+    if (error?.code === "42501") throw new AuthError(CODES.UNAVAILABLE, "Your active student profile could not be verified. Log in again or contact your CR.");
+    if (error) throw mapError(error, "Could not load your pinned clubs. Please try again.");
+    if (!Array.isArray(data)) throw new AuthError(CODES.UNAVAILABLE, "Could not load your pinned clubs. Please try again.");
+    return data.flatMap(row => typeof row?.club_id === "string" ? [row.club_id] : []);
+  }
+
+  async function toggleClubPin(clubId) {
+    const id = String(clubId ?? "").trim();
+    if (!id || id.length > 80 || /[\u0000-\u001f\u007f]/.test(id)) {
+      throw new AuthError(CODES.INVALID, "Choose a valid club before pinning it.");
+    }
+    const { data, error } = await client.rpc("toggle_club_pin", { p_club_id: id });
+    if (error?.code === "42501") throw new AuthError(CODES.UNAVAILABLE, "Your active student profile could not be verified. Log in again or contact your CR.");
+    if (error?.code === "22023") throw new AuthError(CODES.INVALID, "Choose a valid club before pinning it.");
+    if (error) throw mapError(error, "Could not save your club pin. Your change was not saved; please try again.");
+    if (data?.club_id !== id || typeof data?.pinned !== "boolean") {
+      throw new AuthError(CODES.UNAVAILABLE, "The server returned an unexpected pin response. Please reload your pins and try again.");
+    }
+    return { clubId: data.club_id, pinned: data.pinned };
+  }
+
   /* Tell the app when login state changes (this tab, or another tab). Returns an unsubscribe function. */
   function onChange(callback) {
     const { data } = client.auth.onAuthStateChange((_event, session) => {
@@ -257,5 +282,5 @@ export function createSupabaseProvider(client) {
     return () => data.subscription.unsubscribe();
   }
 
-  return { name: "supabase", getSession, signIn, signOut, changePassword, updateDisplayName, requestPasswordReset, signUp, listUsers, resetPassword, createUser, setMustChange, getSessionAttendance, saveSessionAttendance, addExtraClass, deleteExtraClass, cancelClass, deleteCancellation, getAssessmentResult, submitAssessmentMarks, getAssessmentWindows, setAssessmentOpen, getAssessmentConfig, updateAssessmentCourses, onChange };
+  return { name: "supabase", getSession, signIn, signOut, changePassword, updateDisplayName, requestPasswordReset, signUp, listUsers, resetPassword, createUser, setMustChange, getSessionAttendance, saveSessionAttendance, addExtraClass, deleteExtraClass, cancelClass, deleteCancellation, getAssessmentResult, submitAssessmentMarks, getAssessmentWindows, setAssessmentOpen, getAssessmentConfig, updateAssessmentCourses, getClubPins, toggleClubPin, onChange };
 }

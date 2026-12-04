@@ -181,11 +181,17 @@ export const myProvider = {
   getAssessmentConfig(assessment),              // active CR only -> canonical active + inactive config rows
   updateAssessmentCourses(assessment, courses), // ordered [{ course, max_score }]; nonempty, active CR only -> void
 
+  // Own-only personal club pins; never accepts a target user ID or returns aggregate/admin data:
+  getClubPins(),                              // -> string[] containing only the caller's canonical club IDs
+  toggleClubPin(clubId),                      // -> { clubId, pinned }; active own profile only, database derives the owner
+
   // optional, only used if the matching switch in config.js is on:
   requestPasswordReset({ email }),           // resetMode: "email"    -> { sent: true }
   signUp({ name, rollNo, email, password }), // selfSignup: true      -> user
 };
 ```
+
+The club pin methods call **`get_my_club_pins()`** and **`toggle_club_pin(p_club_id)`** from migration 0009. Reads return only club ID strings; toggles return only `{ clubId, pinned }`. Authorization and ownership remain inside Postgres. The UI waits for the current account's read before showing persisted pins or allowing a write, performs optimistic toggles with rollback/retry, and refetches after account changes. General announcements tagged `clubs` are not club pins or club-feed data.
 
 The Supabase `getAssessmentResult` implementation calls **`get_my_subject_grades` with only `p_assessment`**. Its normalized response contains `assessment`, `isOpen`, and `subjects`; every subject has exactly `assessment`, `course`, `score`, `maximum`, `percentage`, `studentCount`, `classAverage`, `rank`, `tiedWithYou`, `othersWithScore`, and `grade`. Scores/ranks are competition-ranked within that subject's active-student completion cohort. Missing own marks remain `null`, never fake zeroes, percentages, ranks or grades. Class counts/averages still describe other completed submissions without exposing their identities or raw marks.
 
@@ -253,6 +259,7 @@ dev-tools access on that computer. It exists to build and test the screens.
 | `iceb-assessment-windows-v1` | demo CT1/CT2 submission windows (CT1 starts open, CT2 closed) |
 | `iceb-assessment-marks-v1` | demo assessment marks keyed by account ID; only the signed-in account's raw marks are returned |
 | `iceb-assessment-config-v1` | demo canonical CT1/CT2 subjects, maxima, active flags and order; unselected subjects keep raw marks |
+| `iceb-club-pins-v1:<userId>` | only that signed-in demo account's sorted array of personal club ID strings |
 
 Reset while testing: browser dev tools -> Application -> Local Storage -> delete the keys above.
 

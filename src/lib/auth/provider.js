@@ -27,6 +27,7 @@ function lazy(load) {
     getAssessmentResult: call("getAssessmentResult"), submitAssessmentMarks: call("submitAssessmentMarks"),
     getAssessmentWindows: call("getAssessmentWindows"), setAssessmentOpen: call("setAssessmentOpen"),
     getAssessmentConfig: call("getAssessmentConfig"), updateAssessmentCourses: call("updateAssessmentCourses"),
+    getClubPins: call("getClubPins"), toggleClubPin: call("toggleClubPin"),
     onChange(callback) {
       let off, dead = false;
       get().then(p => { if (!dead) off = p.onChange(callback); });

@@ -19,6 +19,8 @@ export function AuthProvider({ children }) {
   const [dialog, setDialog] = useState(null);        // null | "login" | "signup" | "forgot" | "password"
 
   const apply = useCallback(u => { setUser(u); setStatus(u ? "in" : "out"); }, []);
+  const getClubPins = useCallback(() => auth.getClubPins(), []);
+  const toggleClubPin = useCallback(clubId => auth.toggleClubPin(clubId), []);
 
   useEffect(() => {
     let alive = true;
@@ -58,7 +60,10 @@ export function AuthProvider({ children }) {
     setAssessmentOpen: (assessment, isOpen) => auth.setAssessmentOpen(assessment, isOpen),
     getAssessmentConfig: assessment => auth.getAssessmentConfig(assessment),
     updateAssessmentCourses: (assessment, courses) => auth.updateAssessmentCourses(assessment, courses),
-  }), [user, status, dialog, apply]);
+    /* Own-only personal club pins. Guests browse clubs but must sign in to save. */
+    getClubPins,
+    toggleClubPin,
+  }), [user, status, dialog, apply, getClubPins, toggleClubPin]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

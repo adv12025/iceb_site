@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AnnouncementCard } from "./Announcements";
 import { cx } from "./ui";
 
@@ -21,6 +22,10 @@ export default function ClubSportsPanel({ items, query }) {
         </div>
         <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-sky-600 via-blue-500 to-blue-700 dark:from-blue-950 dark:via-blue-800 dark:to-sky-600 text-xl text-white shadow-sm" aria-hidden>✦</span>
       </div>
+
+      <Link href="/clubs" className="mt-4 flex items-center justify-between rounded-xl border border-line bg-solid/60 px-4 py-2.5 text-sm font-bold text-accent transition hover:border-accent hover:bg-soft">
+        Explore all clubs <span aria-hidden>→</span>
+      </Link>
 
       <div className="mt-4 grid gap-5 lg:max-h-[calc(100vh-11rem)] lg:overflow-y-auto lg:pr-1">
         {GROUPS.map(group => {
