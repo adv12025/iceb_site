@@ -9,7 +9,7 @@ import ChangePasswordForm from "./ChangePasswordForm";
    the existing password form closes the dialog after a successful change. */
 export default function UserSettings({ onDone }) {
   const { user, changeDisplayName } = useAuth();
-  const [name, setName] = useState(user?.name || "");
+  const [name, setName] = useState(user?.name || user?.rollNo || "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");

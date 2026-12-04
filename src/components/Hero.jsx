@@ -7,7 +7,8 @@ import ClubSportsPanel from "./ClubSportsPanel";
 /* Big title + search, with a dedicated campus-life board at the top-right. */
 export default function Hero({ q, setQ, search, onOpenTracker, announcements, query }) {
   const { user } = useAuth();
-  const firstName = user?.name?.trim().split(/\s+/)[0];
+  const preferredName = user?.name?.trim() || user?.rollNo?.trim() || "there";
+  const firstName = preferredName.split(/\s+/)[0];
   return (
     <section id="home" className="mx-auto grid max-w-[1080px] gap-8 px-5 pb-4 pt-10 sm:pt-12 lg:grid-cols-[minmax(0,1fr)_390px] lg:items-start">
       <div className="relative min-w-0">

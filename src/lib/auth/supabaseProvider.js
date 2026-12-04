@@ -79,7 +79,9 @@ export function createSupabaseProvider(client) {
     if (error) throw mapError(error, "Could not save your display name. Please try again.");
     const user = await loadUser(authUser);
     if (!user) throw new AuthError(CODES.UNAVAILABLE, "Name saved, but your profile could not be loaded. Log in again.");
-    return user;
+    /* Use the just-confirmed value immediately so delayed/stale profile reads
+       cannot restore the old name in the UI. */
+    return { ...user, name: displayName || user.rollNo };
   }
 
   /* Student changes their own password. We first check the current one by signing in again, then update.
