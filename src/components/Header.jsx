@@ -14,10 +14,10 @@ export default function Header({ active, onOpenTracker, onOpenSchedule }) {
   };
 
   return (
-    <header className="sticky top-0 z-20 border-b border-line bg-bg/70 backdrop-blur-2xl after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-cyan-300/70 after:via-transparent after:to-orange-400/70 after:content-['']">
+    <header className="sticky top-0 z-20 border-b border-line bg-bg/70 backdrop-blur-2xl after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-gradient-to-r after:from-cyan-300/70 after:via-transparent after:to-blue-400/70 dark:after:to-red-600/70 after:content-['']">
       <div className="mx-auto flex max-w-[1080px] items-center gap-4 px-5 py-3">
         <a href="#home" className="flex shrink-0 items-center gap-2 whitespace-nowrap font-bold">
-          <span className="rounded-lg bg-gradient-to-br from-sky-700 via-cyan-500 to-orange-500 px-2 py-1 text-xs text-white shadow-sm">ICE</span>{SITE.title}
+          <span className="rounded-lg bg-gradient-to-br from-sky-700 via-blue-600 to-blue-800 dark:from-red-950 dark:via-red-800 dark:to-red-600 px-2 py-1 text-xs text-white shadow-sm">ICE</span>{SITE.title}
         </a>
         <nav className="ml-auto hidden gap-1 sm:flex" aria-label="Sections">
           {NAV.map(([id, label, url]) => {

@@ -12,14 +12,14 @@ export default function ClubSportsPanel({ items, query }) {
   return (
     <aside id="clubs-sports" aria-labelledby="clubs-sports-title"
       className="relative overflow-hidden rounded-3xl border border-white/70 bg-card/75 p-4 shadow-card backdrop-blur-2xl dark:border-sky-200/15 sm:p-5">
-      <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-sky-500 via-cyan-300 to-orange-400" />
+      <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-sky-500 via-cyan-300 to-blue-600 dark:from-red-900 dark:via-red-700 dark:to-rose-500" />
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-mute">Campus life</p>
           <h2 id="clubs-sports-title" className="mt-1 text-xl font-extrabold text-ink">Clubs & Sports</h2>
           <p className="mt-1 text-sm text-mute">A separate space for activities beyond classes.</p>
         </div>
-        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-sky-600 via-cyan-500 to-orange-500 text-xl text-white shadow-sm" aria-hidden>✦</span>
+        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-sky-600 via-blue-500 to-blue-700 dark:from-red-950 dark:via-red-800 dark:to-red-600 text-xl text-white shadow-sm" aria-hidden>✦</span>
       </div>
 
       <div className="mt-4 grid gap-5 lg:max-h-[calc(100vh-11rem)] lg:overflow-y-auto lg:pr-1">

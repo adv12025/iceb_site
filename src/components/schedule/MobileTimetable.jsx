@@ -22,7 +22,7 @@ export default function MobileTimetable({ timetable, now }) {
           return (
             <button key={day} onClick={() => setPicked(day)} aria-pressed={selected === day}
               className={cx("relative rounded-xl px-1 py-2.5 text-xs font-bold transition min-[380px]:text-sm",
-                selected === day ? "bg-gradient-to-br from-sky-600 via-cyan-500 to-orange-600 text-white shadow-[0_8px_24px_-10px_rgba(249,115,22,.7)]" : "text-mute hover:bg-soft hover:text-ink")}>
+                selected === day ? "bg-gradient-to-br from-sky-600 via-blue-500 to-blue-700 text-white shadow-[0_8px_24px_-10px_rgba(37,99,235,.5)] dark:from-red-950 dark:via-red-800 dark:to-red-600" : "text-mute hover:bg-soft hover:text-ink")}>
               {SHORT[day] || day.slice(0, 3)}
               {today && <span className={cx("absolute right-1.5 top-1.5 size-1.5 rounded-full", selected === day ? "bg-white" : "bg-cyan-400")} aria-label="Today" />}
             </button>

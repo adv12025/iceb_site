@@ -2,18 +2,22 @@
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
 :root {
-  --bg: #edf8ff; --card: rgba(255,255,255,.72); --solid: #fff; --ink: #06273e; --mute: #4d718a;
-  --line: rgba(2,132,199,.18); --accent: #0284c7; --accent2: #38d9f5; --soft: rgba(56,189,248,.11);
-  --ice-grid: rgba(2,132,199,.045);
+  --bg: #fcfeff; --card: rgba(255,255,255,.9); --solid: #fff; --ink: #092a42; --mute: #547a93;
+  --line: rgba(2,132,199,.16); --accent: #0369a1; --accent2: #0891b2; --soft: rgba(14,165,233,.085);
+  --ice-grid: rgba(2,132,199,.04);
+  --glow-cool: #4fc3f7; --glow-secondary: #bae6fd;
+  --cube-top: #dff6ff; --cube-left: #a9dff7; --cube-right: #caedfb; --cube-edge: #4fb6de; --cube-shine: #ffffff;
   --clubs: #7c3aed; --events: #059669; --scholarships: #d97706; --academic: #0284c7; --class: #4f46e5; --sports: #be185d;
-  --shadow: inset 0 1px 0 rgba(255,255,255,.95), 0 1px 2px rgba(7,60,100,.08), 0 14px 38px -12px rgba(14,165,233,.32), 0 4px 22px -12px rgba(249,115,22,.16);
+  --shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(7,60,100,.05), 0 16px 42px -18px rgba(2,132,199,.2);
 }
 [data-theme=dark] {
-  --bg: #020617; --card: rgba(5,20,42,.78); --solid: #071c31; --ink: #effcff; --mute: #92bdd5;
-  --line: rgba(103,232,249,.22); --accent: #67e8f9; --accent2: #fb7185; --soft: rgba(34,211,238,.15);
-  --ice-grid: rgba(125,211,252,.04);
-  --clubs: #8b5cf6; --events: #10b981; --scholarships: #f59e0b; --academic: #0ea5e9; --class: #818cf8; --sports: #f472b6;
-  --shadow: inset 0 1px 0 rgba(200,240,255,.2), 0 1px 2px rgba(0,0,0,.45), 0 16px 42px -12px rgba(14,165,233,.28), 0 6px 28px -14px rgba(244,63,94,.24);
+  --bg: #030304; --card: rgba(12,12,15,.82); --solid: #111114; --ink: #fff1f3; --mute: #c3a0a8;
+  --line: rgba(244,63,94,.22); --accent: #fb7185; --accent2: #e11d48; --soft: rgba(225,29,72,.14);
+  --ice-grid: rgba(225,29,72,.045);
+  --glow-cool: #dc2626; --glow-secondary: #7f1d1d;
+  --cube-top: #20070e; --cube-left: #0b0508; --cube-right: #390a16; --cube-edge: #e11d48; --cube-shine: #fda4af;
+  --clubs: #a78bfa; --events: #34d399; --scholarships: #fbbf24; --academic: #fb7185; --class: #a5b4fc; --sports: #fb7185;
+  --shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 2px 4px rgba(0,0,0,.65), 0 18px 50px -16px rgba(159,18,57,.24);
 }
 
 @theme inline {
@@ -36,6 +40,10 @@ body { background: var(--bg); color: var(--ink); font-family: "Inter","Segoe UI 
 @keyframes ice-in {
   from { opacity: 0; transform: translateY(12px) scale(.985); }
   to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes ice-float {
+  0%, 100% { transform: translateY(0) rotate(-1deg); }
+  50% { transform: translateY(-14px) rotate(1deg); }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; scroll-behavior: auto !important; } }
 

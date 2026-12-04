@@ -19,10 +19,10 @@ export function AnnouncementCard({ a, compact = false }) {
   return (
     <article className={cx(
       "group relative flex h-full flex-col overflow-hidden rounded-2xl border bg-card/80 p-5 backdrop-blur-xl transition duration-300 hover:-translate-y-1 hover:border-cyan-300/50 hover:shadow-[0_20px_50px_-24px_rgba(14,165,233,.65)]",
-      featured ? "border-cyan-300/60 bg-gradient-to-br from-sky-500/[0.12] via-card to-orange-400/[0.14] shadow-card ring-1 ring-orange-300/20 md:col-span-2" : a.pinned ? "border-orange-300/60 bg-gradient-to-br from-cyan-400/[0.07] to-orange-400/[0.09] shadow-card ring-1 ring-orange-300/15" : "border-line shadow-sm"
+      featured ? "border-cyan-300/60 bg-gradient-to-br from-sky-500/[0.12] via-card to-blue-500/[0.12] shadow-card ring-1 ring-cyan-300/20 dark:via-card dark:to-red-700/[0.15] dark:ring-red-700/25 md:col-span-2" : a.pinned ? "border-cyan-300/50 bg-gradient-to-br from-cyan-400/[0.07] to-blue-400/[0.09] shadow-card ring-1 ring-cyan-300/15 dark:border-red-800/60 dark:to-red-700/[0.12] dark:ring-red-700/20" : "border-line shadow-sm"
     )}>
-      <span aria-hidden className={cx("pointer-events-none absolute -right-10 -top-12 size-36 rounded-full opacity-30 blur-3xl transition duration-300 group-hover:opacity-70", a.pinned ? "bg-orange-300/40" : "bg-cyan-300/30")} />
-      {a.pinned && <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-sky-500 via-cyan-300 to-orange-400" />}
+      <span aria-hidden className={cx("pointer-events-none absolute -right-10 -top-12 size-36 rounded-full opacity-30 blur-3xl transition duration-300 group-hover:opacity-70", a.pinned ? "bg-blue-300/40 dark:bg-red-700/35" : "bg-cyan-300/30 dark:bg-red-950/40")} />
+      {a.pinned && <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-sky-500 via-cyan-300 to-blue-600 dark:from-red-900 dark:via-red-700 dark:to-rose-500" />}
 
       <div className="relative flex h-full flex-col">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -31,7 +31,7 @@ export function AnnouncementCard({ a, compact = false }) {
             <span className="font-medium">{fmtDate(a.date)}</span>
           </div>
           {a.pinned && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-orange-300/35 bg-orange-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-orange-500">
+            <span className="inline-flex items-center gap-1 rounded-full border border-cyan-300/35 bg-cyan-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-sky-600 dark:border-red-700/40 dark:bg-red-700/15 dark:text-rose-300">
               ✦ {featured ? "Featured" : "Pinned"}
             </span>
           )}
