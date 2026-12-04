@@ -10,6 +10,7 @@
 import { AuthError, CODES } from "./errors";
 import { normRoll, validateChangePassword, validateLogIn } from "./validate";
 import { normalizeCancellation, normalizeExtraClass, validateCancellation, validateExtraClass } from "../extraClasses";
+import { isAssessmentResult, isAssessmentStage, normalizeAssessmentConfig, normalizeAssessmentResult, validateAssessmentCourseSelection, validateAssessmentMarks } from "../assessment";
 
 export const emailFor = roll => `${normRoll(roll).toLowerCase()}@iceb.local`;
 
@@ -186,6 +187,64 @@ export function createSupabaseProvider(client) {
     if (error) throw mapError(error, "Could not restore this schedule. Please try again.");
   }
 
+  /* Private own-only assessment results. Neither read nor write accepts a user
+     ID: Postgres derives both the marks owner and aggregate membership. */
+  async function getAssessmentResult(assessment) {
+    if (!isAssessmentResult(assessment)) throw new AuthError(CODES.INVALID, "Choose CT1, CT2, or cumulative results.");
+    const { data, error } = await client.rpc("get_my_subject_grades", { p_assessment: assessment });
+    if (error?.code === "42501") throw new AuthError(CODES.UNAVAILABLE, "Your active student profile could not be verified. Log in again or contact your CR.");
+    if (error) throw mapError(error, "Could not load your assessment result. Please try again.");
+    return normalizeAssessmentResult(data, assessment);
+  }
+
+  async function submitAssessmentMarks(assessment, marksObject, courseConfig) {
+    if (!isAssessmentStage(assessment)) throw new AuthError(CODES.INVALID, "Choose CT1 or CT2 before submitting marks.");
+    const { valid, marks, errors } = validateAssessmentMarks(assessment, marksObject, courseConfig);
+    if (!valid) throw new AuthError(CODES.INVALID, errors.form || Object.values(errors)[0]);
+    const { error } = await client.rpc("submit_assessment_marks", { p_assessment: assessment, p_marks: marks });
+    if (error?.code === "42501") {
+      const closed = (error.message || "").toLowerCase().includes("closed");
+      throw new AuthError(CODES.INVALID, closed
+        ? `${assessment} submissions are closed. Reload your results; no marks were changed.`
+        : "Your active student profile could not be verified. Log in again or contact your CR.");
+    }
+    if (error?.code === "22023") throw new AuthError(CODES.INVALID, "Check every subject score and submit the complete form again. No marks were changed.");
+    if (error) throw mapError(error, "Could not save your assessment marks. Nothing was changed; please try again.");
+  }
+
+  async function getAssessmentWindows() {
+    const { data, error } = await client.from("assessment_windows").select("assessment,is_open");
+    if (error) throw mapError(error, "Could not load assessment submission windows. Please try again.");
+    const windows = new Map((data || []).map(row => [row.assessment, row.is_open === true]));
+    return ["CT1", "CT2"].map(assessment => ({ assessment, isOpen: windows.get(assessment) === true }));
+  }
+
+  async function setAssessmentOpen(assessment, isOpen) {
+    if (!isAssessmentStage(assessment) || typeof isOpen !== "boolean") throw new AuthError(CODES.INVALID, "Choose a valid assessment and open/closed state.");
+    const { error } = await client.rpc("set_assessment_open", { p_assessment: assessment, p_open: isOpen });
+    if (error?.code === "42501") throw new AuthError(CODES.INVALID, "Only an active class rep can open or close assessment submissions.");
+    if (error) throw mapError(error, "Could not update the assessment submission window. Please reload and try again.");
+  }
+
+  /* Active CR-only subject editor. Config rows are data, never student marks;
+     updates send only the selected course names and numeric maxima. */
+  async function getAssessmentConfig(assessment) {
+    if (!isAssessmentStage(assessment)) throw new AuthError(CODES.INVALID, "Choose CT1 or CT2.");
+    const { data, error } = await client.rpc("get_assessment_config", { p_assessment: assessment });
+    if (error?.code === "42501") throw new AuthError(CODES.INVALID, "Only an active class rep can edit assessment subjects.");
+    if (error) throw mapError(error, "Could not load the assessment subject configuration. Please try again.");
+    return normalizeAssessmentConfig(data, assessment);
+  }
+
+  async function updateAssessmentCourses(assessment, courseObjects) {
+    const { valid, courses, error: validationError } = validateAssessmentCourseSelection(assessment, courseObjects);
+    if (!valid) throw new AuthError(CODES.INVALID, validationError);
+    const { error } = await client.rpc("update_assessment_courses", { p_assessment: assessment, p_courses: courses });
+    if (error?.code === "42501") throw new AuthError(CODES.INVALID, "Only an active class rep can edit assessment subjects.");
+    if (error?.code === "22023") throw new AuthError(CODES.INVALID, "The subject selection is no longer valid. Reload the configuration; nothing was changed.");
+    if (error) throw mapError(error, "Could not save assessment subjects. Nothing was changed; please try again.");
+  }
+
   /* Tell the app when login state changes (this tab, or another tab). Returns an unsubscribe function. */
   function onChange(callback) {
     const { data } = client.auth.onAuthStateChange((_event, session) => {
@@ -198,5 +257,5 @@ export function createSupabaseProvider(client) {
     return () => data.subscription.unsubscribe();
   }
 
-  return { name: "supabase", getSession, signIn, signOut, changePassword, updateDisplayName, requestPasswordReset, signUp, listUsers, resetPassword, createUser, setMustChange, getSessionAttendance, saveSessionAttendance, addExtraClass, deleteExtraClass, cancelClass, deleteCancellation, onChange };
+  return { name: "supabase", getSession, signIn, signOut, changePassword, updateDisplayName, requestPasswordReset, signUp, listUsers, resetPassword, createUser, setMustChange, getSessionAttendance, saveSessionAttendance, addExtraClass, deleteExtraClass, cancelClass, deleteCancellation, getAssessmentResult, submitAssessmentMarks, getAssessmentWindows, setAssessmentOpen, getAssessmentConfig, updateAssessmentCourses, onChange };
 }

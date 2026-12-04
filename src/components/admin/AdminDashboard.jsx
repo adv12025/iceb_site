@@ -6,6 +6,7 @@ import CreateStudentForm from "@/components/admin/CreateStudentForm";
 import AttendanceAdmin from "@/components/admin/AttendanceAdmin";
 import ExtraClassesAdmin from "@/components/admin/ExtraClassesAdmin";
 import CancellationAdmin from "@/components/admin/CancellationAdmin";
+import AssessmentResultsAdmin from "@/components/admin/AssessmentResultsAdmin";
 import { cx } from "@/components/ui";
 
 /* Admin dashboard: official daily attendance plus the existing account tools. CR only. */
@@ -91,10 +92,10 @@ export default function AdminDashboard({ user, onSignOut, timetable, changes, ex
           </div>
         </div>
 
-        <div className="mb-4 flex rounded-xl border border-line bg-card p-1" role="tablist" aria-label="Admin tools">
-          {[["attendance", "Class attendance"], ["extras", "Schedule editor"], ["accounts", "Student accounts"]].map(([id, label]) => (
+        <div className="mb-4 flex flex-wrap gap-1 rounded-xl border border-line bg-card p-1" role="tablist" aria-label="Admin tools">
+          {[["attendance", "Class attendance"], ["extras", "Schedule editor"], ["results", "Results & subject grades"], ["accounts", "Student accounts"]].map(([id, label]) => (
             <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-              className={cx("flex-1 rounded-lg px-3 py-2 text-sm font-semibold transition", tab === id ? "bg-gradient-to-br from-sky-600 to-cyan-500 text-white" : "text-mute hover:bg-soft hover:text-ink")}>
+              className={cx("min-w-[140px] flex-1 rounded-lg px-3 py-2 text-sm font-semibold transition", tab === id ? "bg-gradient-to-br from-sky-600 to-cyan-500 text-white" : "text-mute hover:bg-soft hover:text-ink")}>
               {label}
             </button>
           ))}
@@ -107,6 +108,8 @@ export default function AdminDashboard({ user, onSignOut, timetable, changes, ex
             <ExtraClassesAdmin timetable={timetable} changes={changes} items={extraItems} loading={extrasLoading} loadError={extrasError} reload={onExtrasChanged} />
             <CancellationAdmin timetable={timetable} changes={changes} items={cancellations} loading={extrasLoading} loadError={extrasError} reload={onExtrasChanged} />
           </div>
+        ) : tab === "results" ? (
+          <AssessmentResultsAdmin />
         ) : (
           <div role="tabpanel">
             {notice && (

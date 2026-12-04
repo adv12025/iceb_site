@@ -24,6 +24,9 @@ function lazy(load) {
     getSessionAttendance: call("getSessionAttendance"), saveSessionAttendance: call("saveSessionAttendance"),
     addExtraClass: call("addExtraClass"), deleteExtraClass: call("deleteExtraClass"),
     cancelClass: call("cancelClass"), deleteCancellation: call("deleteCancellation"),
+    getAssessmentResult: call("getAssessmentResult"), submitAssessmentMarks: call("submitAssessmentMarks"),
+    getAssessmentWindows: call("getAssessmentWindows"), setAssessmentOpen: call("setAssessmentOpen"),
+    getAssessmentConfig: call("getAssessmentConfig"), updateAssessmentCourses: call("updateAssessmentCourses"),
     onChange(callback) {
       let off, dead = false;
       get().then(p => { if (!dead) off = p.onChange(callback); });

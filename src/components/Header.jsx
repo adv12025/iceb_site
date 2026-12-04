@@ -3,10 +3,11 @@ import { SITE } from "@/data/site";
 import { NAV } from "./nav";
 import { href } from "@/components/ui";
 import TrackerButton from "./attendance/TrackerButton";
+import ResultsButton from "./results/ResultsButton";
 import UserMenu from "./auth/UserMenu";
 
 /* Sticky top bar: logo, section links, dark-mode button. `active` = section currently on screen. */
-export default function Header({ active, onOpenTracker, onOpenSchedule }) {
+export default function Header({ active, onOpenTracker, onOpenResults, onOpenSchedule }) {
   const toggleTheme = () => {
     const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = t;
@@ -20,6 +21,7 @@ export default function Header({ active, onOpenTracker, onOpenSchedule }) {
           <span className="rounded-lg bg-gradient-to-br from-sky-700 via-blue-600 to-blue-800 dark:from-red-950 dark:via-red-800 dark:to-red-600 px-2 py-1 text-xs text-white shadow-sm">ICE</span>{SITE.title}
         </a>
         <nav className="ml-auto hidden gap-1 sm:flex" aria-label="Sections">
+          <ResultsButton onClick={onOpenResults} />
           {NAV.map(([id, label, url]) => {
             if (id === "schedule") {
               return <button key={id} onClick={onOpenSchedule} className={"rounded-full px-3 py-1.5 text-sm font-semibold transition hover:bg-soft " + (active === id ? "bg-soft text-accent" : "text-mute")}>{label}</button>;
@@ -31,8 +33,9 @@ export default function Header({ active, onOpenTracker, onOpenSchedule }) {
             );
           })}
         </nav>
+        <div className="sm:hidden"><ResultsButton onClick={onOpenResults} /></div>
         <TrackerButton onClick={onOpenTracker} />
-        <UserMenu onOpenTracker={onOpenTracker} />
+        <UserMenu onOpenTracker={onOpenTracker} onOpenResults={onOpenResults} />
         <button onClick={toggleTheme} aria-label="Toggle dark mode" title="Toggle theme" className="grid size-9 place-items-center rounded-full border border-line bg-solid">
           <span className="dark:hidden">🌙</span><span className="hidden dark:inline">☀️</span>
         </button>

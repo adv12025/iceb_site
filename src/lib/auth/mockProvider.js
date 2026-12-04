@@ -14,10 +14,14 @@ import { AuthError, CODES } from "./errors";
 import { hashPassword, verifyPassword } from "./passwordHash";
 import { readOfficialAttendance, writeOfficialAttendance } from "../officialAttendance";
 import { normalizeCancellation, normalizeExtraClass, readDemoCancellations, readDemoExtraClasses, validateCancellation, validateExtraClass, writeDemoCancellations, writeDemoExtraClasses } from "../extraClasses";
+import { assessmentCourses, isAssessmentResult, isAssessmentStage, normalizeAssessmentConfig, normalizeAssessmentResult, validateAssessmentCourseSelection, validateAssessmentMarks } from "../assessment";
 import { normEmail, normRoll, validateChangePassword, validateLogIn, validateReset, validateSignUp } from "./validate";
 
 const USERS = "iceb-auth-users-v2";     // { [ROLLNO]: { id, name, rollNo, email, salt, hash, mustChange, createdAt } }
 const SESSION = "iceb-auth-session-v2"; // { userId }
+const ASSESSMENT_WINDOWS = "iceb-assessment-windows-v1"; // { CT1: boolean, CT2: boolean }
+const ASSESSMENT_MARKS = "iceb-assessment-marks-v1";   // { [userId]: { CT1: marks, CT2: marks } }
+const ASSESSMENT_CONFIG = "iceb-assessment-config-v1"; // { CT1: configRows, CT2: configRows }; inactive raw marks survive
 
 const read = (key, fallback) => {
   try { return JSON.parse(localStorage.getItem(key) ?? "null") ?? fallback; } catch { return fallback; }
@@ -143,7 +147,7 @@ function makeTempPassword() {
 async function requireCR() {
   const u = await currentUser();
   if (!u) throw new AuthError(CODES.UNAVAILABLE, "You are not logged in. Please log in again.");
-  if (u.role !== "cr") throw new AuthError(CODES.INVALID, "Class rep only.");
+  if (u.role !== "cr" || u.isActive === false || u.rollNo === "107125028") throw new AuthError(CODES.INVALID, "Active class rep only.");
   return u;
 }
 
@@ -260,6 +264,163 @@ async function deleteCancellation(id) {
   writeDemoCancellations(readDemoCancellations().filter(row => row.id !== id));
 }
 
+/* Browser-only equivalent of the private assessment RPCs. Aggregates are
+   calculated locally for the fake accounts, but only the caller's own raw marks
+   are returned. Live authorization remains in Postgres. */
+const demoWindows = () => {
+  const saved = read(ASSESSMENT_WINDOWS, {});
+  return { CT1: typeof saved.CT1 === "boolean" ? saved.CT1 : true, CT2: typeof saved.CT2 === "boolean" ? saved.CT2 : false };
+};
+
+async function activeParticipant() {
+  const user = await currentUser();
+  if (!user) throw new AuthError(CODES.UNAVAILABLE, "You are not logged in. Please log in again.");
+  if (user.isActive === false || user.rollNo === "107125028") throw new AuthError(CODES.INVALID, "Your student account is not active. Please contact your CR.");
+  return user;
+}
+
+function defaultDemoConfig(assessment) {
+  return assessmentCourses(assessment).map((item, index) => ({
+    assessment,
+    course: item.course,
+    max_score: item.max,
+    is_active: true,
+    display_order: index + 1,
+  }));
+}
+
+function demoConfig(assessment) {
+  const saved = read(ASSESSMENT_CONFIG, {});
+  const fallback = defaultDemoConfig(assessment);
+  if (!Array.isArray(saved[assessment])) return fallback;
+  const normalized = normalizeAssessmentConfig(saved[assessment], assessment);
+  return normalized.length === fallback.length ? normalized : fallback;
+}
+
+function demoRequiredCourses(assessment) {
+  const stages = assessment === "ALL" ? ["CT1", "CT2"] : [assessment];
+  return stages.flatMap(stage => demoConfig(stage).flatMap(item => item.is_active
+    ? [{ assessment: stage, course: item.course, max: item.max_score }]
+    : []));
+}
+
+function demoRawScore(userId, required, store) {
+  const stage = store[userId]?.[required.assessment];
+  const score = stage && Object.hasOwn(stage, required.course) ? stage[required.course] : null;
+  /* Older raw marks remain valid after a maximum reduction, matching Postgres. */
+  return typeof score === "number" && Number.isFinite(score) && score >= 0 ? score : null;
+}
+
+/* Avoid binary floating-point artefacts splitting mathematically equal
+   two-stage scores into different competition ranks. One-stage raw scores are
+   returned untouched; cumulative additions are cleaned to numeric precision. */
+const sumScores = values => values.length === 1 ? values[0] : Number(values.reduce((sum, value) => sum + value, 0).toFixed(12));
+const round2 = value => Math.round((value + Number.EPSILON) * 100) / 100;
+
+function relativeGrade(rank, studentCount) {
+  if (rank <= Math.ceil(studentCount * 0.10)) return "S";
+  if (rank <= Math.ceil(studentCount * 0.30)) return "A";
+  if (rank <= Math.ceil(studentCount * 0.60)) return "B";
+  return rank <= studentCount ? "C" : "D";
+}
+
+function demoResult(user, assessment) {
+  const store = read(ASSESSMENT_MARKS, {});
+  const groups = new Map();
+  for (const required of demoRequiredCourses(assessment)) {
+    const group = groups.get(required.course) || [];
+    group.push(required);
+    groups.set(required.course, group);
+  }
+  const activeAccounts = Object.values(read(USERS, {}))
+    .filter(account => account.isActive !== false && account.rollNo !== "107125028");
+  const subjects = [...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([course, required]) => {
+    const maximum = sumScores(required.map(item => item.max));
+    /* Every course owns a separate cohort and denominator. For ALL, only this
+       course's active stages must be complete; unrelated subjects are ignored. */
+    const completed = activeAccounts.flatMap(account => {
+      const stageScores = required.map(item => demoRawScore(account.id, item, store));
+      return stageScores.some(score => score === null)
+        ? []
+        : [{ id: account.id, score: sumScores(stageScores) }];
+    });
+    const own = completed.find(result => result.id === user.id) || null;
+    const studentCount = completed.length;
+    const rank = own ? 1 + completed.filter(result => result.score > own.score).length : null;
+    const tiedWithYou = own ? completed.filter(result => result.score === own.score).length : null;
+    return {
+      assessment,
+      course,
+      score: own?.score ?? null,
+      maximum,
+      percentage: own ? round2(own.score / maximum * 100) : null,
+      studentCount,
+      classAverage: studentCount ? round2(sumScores(completed.map(result => result.score)) / studentCount) : null,
+      rank,
+      tiedWithYou,
+      othersWithScore: own ? tiedWithYou - 1 : null,
+      grade: own ? relativeGrade(rank, studentCount) : null,
+    };
+  });
+  return normalizeAssessmentResult({
+    assessment,
+    isOpen: assessment === "ALL" ? Object.values(demoWindows()).every(Boolean) : demoWindows()[assessment],
+    subjects,
+  }, assessment);
+}
+
+async function getAssessmentResult(assessment) {
+  const user = await activeParticipant();
+  if (!isAssessmentResult(assessment)) throw new AuthError(CODES.INVALID, "Choose CT1, CT2, or cumulative results.");
+  return demoResult(user, assessment);
+}
+
+async function submitAssessmentMarks(assessment, marksObject) {
+  const user = await activeParticipant();
+  if (!isAssessmentStage(assessment)) throw new AuthError(CODES.INVALID, "Choose CT1 or CT2 before submitting marks.");
+  const required = demoRequiredCourses(assessment);
+  const { valid, marks, errors } = validateAssessmentMarks(assessment, marksObject, required);
+  if (!valid) throw new AuthError(CODES.INVALID, errors.form || Object.values(errors)[0]);
+  if (!demoWindows()[assessment]) throw new AuthError(CODES.INVALID, `${assessment} submissions are closed. Reload your results; no marks were changed.`);
+  const store = read(ASSESSMENT_MARKS, {});
+  /* Upsert only current active subjects. Soft-deactivated rows remain in the
+     browser record and become available again if the CR reactivates them. */
+  const previous = store[user.id]?.[assessment] || {};
+  write(ASSESSMENT_MARKS, { ...store, [user.id]: { ...store[user.id], [assessment]: { ...previous, ...marks } } });
+}
+
+async function getAssessmentConfig(assessment) {
+  await requireCR();
+  if (!isAssessmentStage(assessment)) throw new AuthError(CODES.INVALID, "Choose CT1 or CT2.");
+  return demoConfig(assessment);
+}
+
+async function updateAssessmentCourses(assessment, courseObjects) {
+  await requireCR();
+  const { valid, courses, error } = validateAssessmentCourseSelection(assessment, courseObjects);
+  if (!valid) throw new AuthError(CODES.INVALID, error);
+  const selectedCourses = new Set(courses.map(item => item.course));
+  const inactive = demoConfig(assessment).filter(item => !selectedCourses.has(item.course));
+  const next = [
+    ...courses.map((item, index) => ({ assessment, course: item.course, max_score: item.max_score, is_active: true, display_order: index + 1 })),
+    ...inactive.map((item, index) => ({ ...item, is_active: false, display_order: courses.length + index + 1 })),
+  ];
+  write(ASSESSMENT_CONFIG, { ...read(ASSESSMENT_CONFIG, {}), [assessment]: next });
+  write(ASSESSMENT_WINDOWS, { ...demoWindows(), [assessment]: false });
+}
+
+async function getAssessmentWindows() {
+  if (!(await currentUser())) throw new AuthError(CODES.UNAVAILABLE, "You are not logged in. Please log in again.");
+  const windows = demoWindows();
+  return ["CT1", "CT2"].map(assessment => ({ assessment, isOpen: windows[assessment] }));
+}
+
+async function setAssessmentOpen(assessment, isOpen) {
+  await requireCR();
+  if (!isAssessmentStage(assessment) || typeof isOpen !== "boolean") throw new AuthError(CODES.INVALID, "Choose a valid assessment and open/closed state.");
+  write(ASSESSMENT_WINDOWS, { ...demoWindows(), [assessment]: isOpen });
+}
+
 /* Called when the session changes in ANOTHER tab (log in/out there updates this tab too). Returns an unsubscribe function. */
 function onChange(callback) {
   const handler = e => { if (e.key === SESSION || e.key === null) getSession().then(callback); };
@@ -267,4 +428,4 @@ function onChange(callback) {
   return () => removeEventListener("storage", handler);
 }
 
-export const mockProvider = { name: "mock (this browser only)", getSession, signIn, signOut, changePassword, updateDisplayName, requestPasswordReset, signUp, listUsers, resetPassword, createUser, setMustChange, getSessionAttendance, saveSessionAttendance, addExtraClass, deleteExtraClass, cancelClass, deleteCancellation, onChange };
+export const mockProvider = { name: "mock (this browser only)", getSession, signIn, signOut, changePassword, updateDisplayName, requestPasswordReset, signUp, listUsers, resetPassword, createUser, setMustChange, getSessionAttendance, saveSessionAttendance, addExtraClass, deleteExtraClass, cancelClass, deleteCancellation, getAssessmentResult, submitAssessmentMarks, getAssessmentWindows, setAssessmentOpen, getAssessmentConfig, updateAssessmentCourses, onChange };

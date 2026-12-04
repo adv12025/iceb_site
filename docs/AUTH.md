@@ -22,7 +22,7 @@ To go live you connect a real database by writing **one new file** and changing 
 | 2. CR sends the password | privately to that student only |
 | 3. Student clicks **Log in** (top bar) | enters roll number + the CR's password |
 | 4. **Forced password change** | a dialog that cannot be closed asks for a new password. The CR's password stops working |
-| 5. Normal use | avatar menu: name, roll no., *My attendance*, *Change password*, *Log out*. Attendance is saved per account |
+| 5. Normal use | avatar menu: name, roll no., *My attendance*, *My results*, *Settings*, *Log out*. Attendance and assessment marks are saved per account |
 | Forgot password | the dialog says: message your CR with your roll number; the CR issues a new temporary password and the student is forced to change it again |
 
 Nothing on the public site is locked behind login yet (notes, schedule, announcements stay open to everyone).
@@ -173,11 +173,23 @@ export const myProvider = {
   cancelClass({ date, course, note }),          // -> new UUID; course "*" or "" means whole day
   deleteCancellation(id),                       // -> void; restores matching schedule classes
 
+  // Own-only private assessment results; no method accepts a target user ID:
+  getAssessmentResult(assessment),              // "CT1" | "CT2" | "ALL" -> independent own subject grades + form metadata
+  submitAssessmentMarks(assessment, marks, courses?), // exact active subject object; courses = latest result.courses
+  getAssessmentWindows(),                       // -> [{ assessment, isOpen }]
+  setAssessmentOpen(assessment, isOpen),        // active CR only -> void
+  getAssessmentConfig(assessment),              // active CR only -> canonical active + inactive config rows
+  updateAssessmentCourses(assessment, courses), // ordered [{ course, max_score }]; nonempty, active CR only -> void
+
   // optional, only used if the matching switch in config.js is on:
   requestPasswordReset({ email }),           // resetMode: "email"    -> { sent: true }
   signUp({ name, rollNo, email, password }), // selfSignup: true      -> user
 };
 ```
+
+The Supabase `getAssessmentResult` implementation calls **`get_my_subject_grades` with only `p_assessment`**. Its normalized response contains `assessment`, `isOpen`, and `subjects`; every subject has exactly `assessment`, `course`, `score`, `maximum`, `percentage`, `studentCount`, `classAverage`, `rank`, `tiedWithYou`, `othersWithScore`, and `grade`. Scores/ranks are competition-ranked within that subject's active-student completion cohort. Missing own marks remain `null`, never fake zeroes, percentages, ranks or grades. Class counts/averages still describe other completed submissions without exposing their identities or raw marks.
+
+For CT1/CT2, `marks` and `courses` are derived from those own subjects only: they preserve existing form prefill and current active maxima. ALL is read-only and does not synthesize stage prefill metadata. Legacy aggregate wrapper fields remain available to static callers but are `null` on new responses; **no total across subjects determines a rank or grade**. Cumulative subjects add only CT1 + CT2 scores for the same course when both stages are active, or use its single active stage. Each subject independently assigns S to the top 10%, A to the next 20%, B to the next 30%, and C to the remaining 40%; boundaries round up and boundary ties receive the higher grade. A normalized `D` is also permitted as a future fallback.
 
 `user` is exactly:
 `{ id, name, rollNo, email, role, createdAt, mustChangePassword }` (`role` is `"student"` or `"cr"`; `email` may be `""`; `mustChangePassword` is a boolean).
@@ -238,6 +250,9 @@ dev-tools access on that computer. It exists to build and test the screens.
 | `iceb-auth-session-v2` | who is logged in |
 | `iceb-attendance-v1` | guest attendance marks |
 | `iceb-attendance-v1:u:<userId>` | that account's attendance marks |
+| `iceb-assessment-windows-v1` | demo CT1/CT2 submission windows (CT1 starts open, CT2 closed) |
+| `iceb-assessment-marks-v1` | demo assessment marks keyed by account ID; only the signed-in account's raw marks are returned |
+| `iceb-assessment-config-v1` | demo canonical CT1/CT2 subjects, maxima, active flags and order; unselected subjects keep raw marks |
 
 Reset while testing: browser dev tools -> Application -> Local Storage -> delete the keys above.
 

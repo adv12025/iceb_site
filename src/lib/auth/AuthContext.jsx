@@ -51,6 +51,13 @@ export function AuthProvider({ children }) {
     deleteExtraClass: id => auth.deleteExtraClass(id),
     cancelClass: input => auth.cancelClass(input),
     deleteCancellation: id => auth.deleteCancellation(id),
+    /* Own-only assessment marks/results and CR-only submission windows. */
+    getAssessmentResult: assessment => auth.getAssessmentResult(assessment),
+    submitAssessmentMarks: (assessment, marks, courses) => auth.submitAssessmentMarks(assessment, marks, courses),
+    getAssessmentWindows: () => auth.getAssessmentWindows(),
+    setAssessmentOpen: (assessment, isOpen) => auth.setAssessmentOpen(assessment, isOpen),
+    getAssessmentConfig: assessment => auth.getAssessmentConfig(assessment),
+    updateAssessmentCourses: (assessment, courses) => auth.updateAssessmentCourses(assessment, courses),
   }), [user, status, dialog, apply]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

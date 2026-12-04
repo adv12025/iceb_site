@@ -7,7 +7,7 @@ import { AUTH } from "@/lib/auth/config";
 const initials = name => (name || "?").trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase();
 
 /* Top-bar account control: "Log in" when signed out, an avatar with a small menu when signed in. */
-export default function UserMenu({ onOpenTracker }) {
+export default function UserMenu({ onOpenTracker, onOpenResults }) {
   const { user, status, openAuth, signOut } = useAuth();
   const [open, setOpen] = useState(false);
   const box = useRef(null);
@@ -46,6 +46,7 @@ export default function UserMenu({ onOpenTracker }) {
           </div>
           <div className="pt-1">
             <button role="menuitem" className={item} onClick={() => { setOpen(false); onOpenTracker(); }}>My attendance</button>
+            <button role="menuitem" className={item} onClick={() => { setOpen(false); onOpenResults(); }}>My results</button>
             {user.role === "cr" && <Link role="menuitem" href={AUTH.adminPath} className={item} onClick={() => setOpen(false)}>Admin panel</Link>}
             <button role="menuitem" className={item} onClick={() => { setOpen(false); openAuth("settings"); }}>Settings</button>
             <button role="menuitem" className={item + " text-rose-400"} onClick={() => { setOpen(false); signOut(); }}>Log out</button>

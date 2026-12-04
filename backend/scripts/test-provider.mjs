@@ -13,21 +13,26 @@ const src = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "src", "li
 const tmp = mkdtempSync(join(tmpdir(), "iceb-prov-"));
 writeFileSync(join(tmp, "package.json"), '{"type":"module"}');
 /* copy the files under test, adding ".js" to the relative imports so plain Node can load them */
-for (const f of ["errors.js", "validate.js", "config.js", "supabaseProvider.js"]) {
+for (const f of ["errors.js", "validate.js", "config.js", "demoSeed.js", "passwordHash.js", "supabaseProvider.js", "mockProvider.js"]) {
   let code = readFileSync(join(src, f), "utf8").replace(/from "(\.\/[a-zA-Z]+)"/g, 'from "$1.js"');
-  if (f === "supabaseProvider.js") code = code.replace('from "../extraClasses"', 'from "./extraClasses.js"');
+  if (f === "supabaseProvider.js" || f === "mockProvider.js") code = code.replace('from "../extraClasses"', 'from "./extraClasses.js"').replace('from "../assessment"', 'from "./assessment.js"');
+  if (f === "mockProvider.js") code = code.replace('from "../officialAttendance"', 'from "./officialAttendance.js"');
   writeFileSync(join(tmp, f), code);
 }
 writeFileSync(join(tmp, "extraClasses.js"), readFileSync(join(src, "..", "extraClasses.js"), "utf8").replace('from "./auth/config"', 'from "./config.js"'));
+writeFileSync(join(tmp, "officialAttendance.js"), readFileSync(join(src, "..", "officialAttendance.js"), "utf8"));
+writeFileSync(join(tmp, "assessment.js"), readFileSync(join(src, "..", "assessment.js"), "utf8"));
 const { createSupabaseProvider, emailFor } = await import(pathToFileURL(join(tmp, "supabaseProvider.js")).href);
+const { mockProvider } = await import(pathToFileURL(join(tmp, "mockProvider.js")).href);
 const { AuthError, CODES } = await import(pathToFileURL(join(tmp, "errors.js")).href);
+const { ASSESSMENTS, assessmentCourses, normalizeAssessmentResult, validateAssessmentCourseSelection, validateAssessmentMarks } = await import(pathToFileURL(join(tmp, "assessment.js")).href);
 
 let pass = 0, fail = 0;
 const ok = (name, cond, extra = "") => { if (cond) { pass++; console.log("  PASS ", name); } else { fail++; console.log("  FAIL ", name, extra); } };
 const rejects = async (fn) => { try { await fn(); return null; } catch (e) { return e; } };
 
 /* ---- a fake Supabase client ---- */
-function fakeClient({ accounts = {}, profiles = {}, failWith = null, rpcResults = {} } = {}) {
+function fakeClient({ accounts = {}, profiles = {}, failWith = null, rpcResults = {}, windows = [{ assessment: "CT1", is_open: false }, { assessment: "CT2", is_open: false }] } = {}) {
   const calls = { signIn: [], update: [], signOut: 0, rpc: [] };
   let session = null;
   const listeners = [];
@@ -57,7 +62,9 @@ function fakeClient({ accounts = {}, profiles = {}, failWith = null, rpcResults 
     },
     from(table) {
       return {
-        select: () => ({ eq: (_c, id) => ({ maybeSingle: async () => ({ data: profiles[id] ?? null, error: null }) }) }),
+        select: columns => table === "assessment_windows"
+          ? Promise.resolve({ data: windows, error: null, columns })
+          : ({ eq: (_c, id) => ({ maybeSingle: async () => ({ data: profiles[id] ?? null, error: null }) }) }),
         update: values => ({ eq: async (_c, id) => { profiles[id] = { ...profiles[id], ...values }; return { data: null, error: null }; } }),
       };
     },
@@ -78,6 +85,31 @@ const world = () => ({
     u2: { roll_no: "PILOT0002", display_name: "Ravi", must_change_password: false, created_at: "2026-10-12T00:00:00Z" },
   },
 });
+
+console.log("assessment configuration + form validation");
+{
+  const total = assessment => assessmentCourses(assessment).reduce((sum, course) => sum + course.max, 0);
+  ok("frontend CT1, CT2 and cumulative maxima and required-course counts match migration 0006",
+    total("CT1") === 110 && total("CT2") === 160 && total("ALL") === 270 && assessmentCourses("CT1").length === 5 && assessmentCourses("CT2").length === 6 && assessmentCourses("ALL").length === 11 && ASSESSMENTS.ALL.maximum === 270);
+  const values = Object.fromEntries(ASSESSMENTS.CT2.courses.map(({ course }) => [course, "1"]));
+  ok("complete numeric form strings normalize to an exact numeric submission", validateAssessmentMarks("CT2", values).valid && Object.values(validateAssessmentMarks("CT2", values).marks).every(score => score === 1));
+  ok("extra subjects and non-finite scores are rejected by frontend validation",
+    !validateAssessmentMarks("CT2", { ...values, Chemistry: 1 }).valid && !validateAssessmentMarks("CT2", { ...values, Physics: Infinity }).valid);
+  const dynamicConfig = [
+    { assessment: "CT1", course: "Physics", max: 40 },
+    { assessment: "CT1", course: "Linear Algebra & Calculus", max: 30 },
+  ];
+  const dynamic = validateAssessmentMarks("CT1", { Physics: "35", "Linear Algebra & Calculus": "20" }, dynamicConfig);
+  ok("active dynamic config controls exact required subjects and edited maxima",
+    dynamic.valid && dynamic.marks.Physics === 35 && Object.keys(dynamic.marks).length === 2
+      && !validateAssessmentMarks("CT1", { Physics: 35, "Linear Algebra & Calculus": 20, "Basics of Civil Engineering": 1 }, dynamicConfig).valid);
+  const selected = validateAssessmentCourseSelection("CT1", [{ course: "Physics", max_score: 40 }, { course: "Linear Algebra & Calculus", max_score: 30 }]);
+  ok("course selection emits exact ordered course/max_score objects and rejects injected state fields",
+    selected.valid && Object.keys(selected.courses[0]).join(",") === "course,max_score"
+      && !validateAssessmentCourseSelection("CT1", [{ course: "Physics", max_score: 40, is_active: true }]).valid
+      && !validateAssessmentCourseSelection("CT1", []).valid
+      && !validateAssessmentCourseSelection("CT1", [{ course: "Physics", max_score: 1001 }]).valid);
+}
 
 console.log("emailFor");
 ok("roll number becomes lowercase iceb.local email", emailFor(" pilot0001 ") === "pilot0001@iceb.local");
@@ -239,6 +271,393 @@ console.log("extra class admin RPCs");
   } }));
   const duplicate = await rejects(() => duplicateProvider.addExtraClass({ date: "2026-12-06", course: "Physics", start: "13:30", end: "14:20" }));
   ok("duplicate slots receive a friendly explanation", duplicate instanceof AuthError && /already exists/.test(duplicate.message));
+}
+
+console.log("private subject-wise assessment result RPCs");
+{
+  const resultData = {
+    assessment: "CT1",
+    isOpen: true,
+    subjects: [
+      { assessment: "CT1", course: "Physics", score: 19.5, maximum: 20, percentage: 97.5, studentCount: 4, classAverage: 17.25, rank: 1, tiedWithYou: 2, othersWithScore: 1, grade: "S", user_id: "must-not-leak" },
+      { assessment: "CT1", course: "Linear Algebra & Calculus", score: null, maximum: 30, percentage: 99, studentCount: 3, classAverage: 15, rank: 1, tiedWithYou: 1, othersWithScore: 0, grade: "S", privateRow: "must-not-leak" },
+    ],
+    privateAuditField: "must-not-leak",
+  };
+  const c = fakeClient({ ...world(), windows: [{ assessment: "CT2", is_open: true }, { assessment: "CT1", is_open: false }], rpcResults: { get_my_subject_grades: resultData } });
+  const p = createSupabaseProvider(c);
+  const result = await p.getAssessmentResult("CT1");
+  const read = c.calls.rpc.find(call => call.name === "get_my_subject_grades");
+  ok("subject-grade RPC receives only p_assessment=CT1 and returns independent subject statistics",
+    read?.args.p_assessment === "CT1" && Object.keys(read.args).length === 1 && result.isOpen
+      && result.subjects[0].rank === 1 && result.subjects[0].classAverage === 17.25
+      && result.subjects[0].grade === "S" && result.subjects[0].othersWithScore === 1);
+  ok("subject rows expose exactly safe finite fields and never leak identity/private extras",
+    result.subjects.every(item => Object.keys(item).sort().join(",") === "assessment,classAverage,course,grade,maximum,othersWithScore,percentage,rank,score,studentCount,tiedWithYou"
+      && !("user_id" in item) && !("privateRow" in item))
+      && !("privateAuditField" in result) && !JSON.stringify(result).includes("must-not-leak"));
+  const missing = result.subjects.find(item => item.course === "Linear Algebra & Calculus");
+  ok("unsubmitted own subject keeps class stats but clears score0 percentage rank ties and grade",
+    missing.score === null && missing.percentage === null && missing.rank === null
+      && missing.tiedWithYou === null && missing.othersWithScore === null && missing.grade === null
+      && missing.studentCount === 3 && missing.classAverage === 15 && result.marks.length === 1);
+  ok("own stage marks and active form courses are derived from returned subject rows only",
+    Object.keys(result.marks[0]).join(",") === "course,score" && result.marks[0].score === 19.5
+      && result.courses.length === 2 && result.courses[0].max === 20 && result.courses[1].max === 30
+      && result.courses.every(item => Object.keys(item).join(",") === "assessment,course,max"));
+  ok("new response has no fake overall total/rank and aggregate config wrappers stay optional",
+    result.total === null && result.rank === null && result.percentage === null && result.studentCount === null
+      && result.requiredCourses === 2 && result.maximum === 50);
+
+  const ct2Data = { assessment: "CT2", isOpen: false, subjects: [{ ...resultData.subjects[0], assessment: "CT2" }] };
+  const ct2Client = fakeClient({ ...world(), rpcResults: { get_my_subject_grades: ct2Data } });
+  const ct2 = await createSupabaseProvider(ct2Client).getAssessmentResult("CT2");
+  const ct2Read = ct2Client.calls.rpc.find(call => call.name === "get_my_subject_grades");
+  ok("CT2 requests use the exact new RPC and stage argument without fallback to old totals RPC",
+    ct2Read?.args.p_assessment === "CT2" && Object.keys(ct2Read.args).length === 1
+      && ct2.subjects[0].assessment === "CT2" && !ct2Client.calls.rpc.some(call => call.name === "get_my_assessment_result"));
+  const beforeInvalidResult = c.calls.rpc.length;
+  const invalidAssessment = await rejects(() => p.getAssessmentResult("MIDSEM"));
+  ok("invalid assessment values are refused before any result RPC",
+    invalidAssessment instanceof AuthError && invalidAssessment.code === CODES.INVALID && c.calls.rpc.length === beforeInvalidResult);
+
+  const all = normalizeAssessmentResult({ assessment: "ALL", isOpen: false, subjects: [
+    { assessment: "ALL", course: "Physics", score: 38, maximum: 40, percentage: 95, studentCount: 10, classAverage: 28, rank: 2, tiedWithYou: 1, othersWithScore: 0, grade: "A" },
+    { assessment: "ALL", course: "Basics of Mechanical Engineering", score: 29, maximum: 40, percentage: 72.5, studentCount: 2, classAverage: 17.5, rank: 2, tiedWithYou: 1, othersWithScore: 0, grade: "D" },
+    { assessment: "ALL", course: "Energy and Environmental Engineering", score: null, maximum: 50, percentage: null, studentCount: 3, classAverage: 40, rank: null, tiedWithYou: null, othersWithScore: null, grade: null },
+  ] }, "ALL");
+  ok("ALL preserves cumulative per-course values, CT2-only subjects, assessment labels and future D grades",
+    all.subjects.length === 3 && all.subjects[0].assessment === "ALL" && all.subjects[0].score === 38
+      && all.subjects[0].maximum === 40 && all.subjects[1].grade === "D"
+      && all.subjects[2].score === null && all.subjects[2].classAverage === 40 && all.maximum === 130);
+  ok("ALL does not fabricate stage prefill marks, active stage config or an overall rank",
+    all.marks.length === 0 && all.courses.length === 0 && all.total === null && all.rank === null);
+
+  const malformed = normalizeAssessmentResult({ assessment: "CT1", subjects: [{
+    ...resultData.subjects[0], score: "19.5", maximum: Infinity, percentage: NaN, classAverage: "17.25",
+    studentCount: 4.5, rank: "1", tiedWithYou: 0, othersWithScore: -1, grade: "INVALID",
+  }] }, "CT1").subjects[0];
+  ok("malformed subject numbers and grades normalize to null rather than NaN fake scores or ranks",
+    malformed.score === null && malformed.maximum === null && malformed.percentage === null
+      && malformed.classAverage === null && malformed.studentCount === null && malformed.rank === null
+      && malformed.tiedWithYou === null && malformed.othersWithScore === null && malformed.grade === null);
+
+  const legacySource = {
+    assessment: "CT1", isOpen: true, complete: true, submittedCourses: 5, requiredCourses: 5,
+    total: 95, maximum: 110, percentage: 86.36, classAverage: 83.75, studentCount: 4,
+    rank: 1, tiedWithYou: 1, othersWithScore: 0,
+    marks: [{ course: "Physics", score: 19.5, user_id: "must-not-leak" }],
+  };
+  const legacy = normalizeAssessmentResult(legacySource, "CT1");
+  ok("static normalizer retains legacy totals wrapper and static courses when old callers need them",
+    legacy.total === 95 && legacy.maximum === 110 && legacy.rank === 1 && legacy.subjects === null
+      && legacy.courses.length === 5 && legacy.marks.length === 1 && Object.keys(legacy.marks[0]).join(",") === "course,score");
+  ok("legacy incomplete data still cannot acquire a percentage or rank",
+    normalizeAssessmentResult({ ...legacySource, complete: false }, "CT1").rank === null
+      && normalizeAssessmentResult({ ...legacySource, complete: false }, "CT1").percentage === null);
+  const dynamicLegacy = normalizeAssessmentResult({
+    ...legacySource, requiredCourses: 2, maximum: 70,
+    courses: [
+      { assessment: "CT1", course: "Physics", max: 40, user_id: "must-not-leak" },
+      { assessment: "CT1", course: "Linear Algebra & Calculus", max: 30, score: 99 },
+      { assessment: "CT1", course: "Chemistry", max: 1000 },
+      { assessment: "CT2", course: "Physics", max: 80 },
+    ],
+    marks: [
+      { course: "Physics", score: 35, user_id: "must-not-leak" },
+      { course: "Introduction to Computer Programming", score: 15 },
+    ],
+  }, "CT1");
+  ok("legacy hierarchical result config remains filtered to exact canonical active pairs and own marks",
+    dynamicLegacy.requiredCourses === 2 && dynamicLegacy.maximum === 70 && dynamicLegacy.courses.length === 2
+      && dynamicLegacy.courses.every(item => Object.keys(item).join(",") === "assessment,course,max")
+      && dynamicLegacy.marks.length === 1 && dynamicLegacy.marks[0].score === 35);
+
+  const marks = {
+    "Linear Algebra & Calculus": 20,
+    Physics: 19.5,
+    "Basics of Civil Engineering": 18,
+    "Basics of Mechanical Engineering": 17,
+    "Introduction to Computer Programming": 20.5,
+  };
+  await p.submitAssessmentMarks("CT1", marks);
+  const submitted = c.calls.rpc.find(call => call.name === "submit_assessment_marks");
+  ok("submission RPC receives the exact complete numeric subject object without identity fields",
+    submitted?.args.p_assessment === "CT1" && JSON.stringify(submitted.args.p_marks) === JSON.stringify(marks) && Object.keys(submitted.args).length === 2);
+  await p.submitAssessmentMarks("CT1", { Physics: 35, "Linear Algebra & Calculus": 20 }, [
+    { assessment: "CT1", course: "Physics", max: 40, privateExtra: "not-forwarded" },
+    { assessment: "CT1", course: "Linear Algebra & Calculus", max: 30 },
+  ]);
+  const dynamicSubmitted = c.calls.rpc.filter(call => call.name === "submit_assessment_marks").at(-1);
+  ok("dynamic submission uses active maxima/subjects but sends only assessment and exact marks",
+    dynamicSubmitted?.args.p_marks.Physics === 35 && Object.keys(dynamicSubmitted.args.p_marks).length === 2
+      && Object.keys(dynamicSubmitted.args).join(",") === "p_assessment,p_marks");
+  const beforeInvalid = c.calls.rpc.filter(call => call.name === "submit_assessment_marks").length;
+  const invalid = await rejects(() => p.submitAssessmentMarks("CT1", { ...marks, Physics: "" }));
+  ok("blank assessment scores are rejected before any network RPC",
+    invalid instanceof AuthError && invalid.code === CODES.INVALID && c.calls.rpc.filter(call => call.name === "submit_assessment_marks").length === beforeInvalid);
+
+  const windows = await p.getAssessmentWindows();
+  ok("window table columns become ordered camel-case assessment/isOpen objects",
+    windows.length === 2 && windows[0].assessment === "CT1" && windows[0].isOpen === false && windows[1].assessment === "CT2" && windows[1].isOpen === true && !("is_open" in windows[0]));
+  await p.setAssessmentOpen("CT1", true);
+  const activated = c.calls.rpc.find(call => call.name === "set_assessment_open");
+  ok("window activation RPC receives untouched assessment and boolean arguments",
+    activated?.args.p_assessment === "CT1" && activated.args.p_open === true && Object.keys(activated.args).length === 2);
+
+  const closedProvider = createSupabaseProvider(fakeClient({ ...world(), rpcResults: { submit_assessment_marks: { data: null, error: { code: "42501", message: "assessment submissions are closed" } } } }));
+  const closed = await rejects(() => closedProvider.submitAssessmentMarks("CT1", marks));
+  ok("closed submission errors use friendly text without raw database wording",
+    closed instanceof AuthError && /CT1 submissions are closed/.test(closed.message) && closed.message !== "assessment submissions are closed");
+  const forbiddenProvider = createSupabaseProvider(fakeClient({ ...world(), rpcResults: { set_assessment_open: { data: null, error: { code: "42501", message: "only an active CR can change an assessment window" } } } }));
+  const forbidden = await rejects(() => forbiddenProvider.setAssessmentOpen("CT1", true));
+  ok("forbidden window activation receives a safe class-rep explanation",
+    forbidden instanceof AuthError && /class rep/.test(forbidden.message) && !/only an active CR can change/.test(forbidden.message));
+}
+
+console.log("CR assessment subject configuration RPCs");
+{
+  const rows = [
+    { assessment: "CT1", course: "Physics", max_score: 40, is_active: true, display_order: 2, user_id: "must-not-leak" },
+    { assessment: "CT1", course: "Linear Algebra & Calculus", max_score: 30, is_active: true, display_order: 1 },
+    { assessment: "CT1", course: "Introduction to Computer Programming", max_score: 30, is_active: false, display_order: 3, score: 99 },
+  ];
+  const c = fakeClient({ ...world(), rpcResults: { get_assessment_config: rows } });
+  const p = createSupabaseProvider(c);
+  const config = await p.getAssessmentConfig("CT1");
+  const read = c.calls.rpc.find(call => call.name === "get_assessment_config");
+  ok("config reader calls get_assessment_config with only p_assessment and orders browser-safe rows",
+    read?.args.p_assessment === "CT1" && Object.keys(read.args).length === 1 && config.length === 3
+      && config[0].course === "Linear Algebra & Calculus" && config[1].max_score === 40 && config[2].is_active === false
+      && typeof config[0].max_score === "number" && typeof config[0].is_active === "boolean");
+  ok("config rows expose exactly public editor fields and no marks or identity extras",
+    config.every(row => Object.keys(row).join(",") === "assessment,course,max_score,is_active,display_order"
+      && !("user_id" in row) && !("score" in row)));
+
+  const selected = [{ course: "Physics", max_score: 40 }, { course: "Linear Algebra & Calculus", max_score: 30 }];
+  await p.updateAssessmentCourses("CT1", selected);
+  const update = c.calls.rpc.find(call => call.name === "update_assessment_courses");
+  ok("config update calls update_assessment_courses with exact ordered selected payloads",
+    update?.args.p_assessment === "CT1" && JSON.stringify(update.args.p_courses) === JSON.stringify(selected)
+      && Object.keys(update.args).length === 2 && update.args.p_courses.every(row => Object.keys(row).join(",") === "course,max_score"));
+
+  const beforeInvalid = c.calls.rpc.filter(call => call.name === "update_assessment_courses").length;
+  const invalid = await rejects(() => p.updateAssessmentCourses("CT1", [{ course: "Physics", max_score: 40, is_active: true }]));
+  const empty = await rejects(() => p.updateAssessmentCourses("CT1", []));
+  ok("invalid or empty config saves are rejected before the RPC",
+    invalid instanceof AuthError && empty instanceof AuthError
+      && c.calls.rpc.filter(call => call.name === "update_assessment_courses").length === beforeInvalid);
+
+  const forbidden = await rejects(() => createSupabaseProvider(fakeClient({ ...world(), rpcResults: {
+    get_assessment_config: { data: null, error: { code: "42501", message: "only an active CR can read" } },
+  } })).getAssessmentConfig("CT1"));
+  ok("forbidden config reads use safe active-class-rep wording",
+    forbidden instanceof AuthError && /active class rep/.test(forbidden.message) && !/only an active CR/.test(forbidden.message));
+}
+
+console.log("browser-only editable demo config and independent subject results");
+{
+  const storage = new Map();
+  const previousStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+    getItem: key => storage.has(key) ? storage.get(key) : null,
+    setItem: (key, value) => storage.set(key, String(value)),
+    removeItem: key => storage.delete(key),
+  } });
+  const users = {
+    CR0001: { id: "demo-cr", name: "Demo CR", rollNo: "CR0001", role: "cr" },
+    DEMO0001: { id: "demo-a", name: "Demo A", rollNo: "DEMO0001", role: "student" },
+    DEMO0002: { id: "demo-b", name: "Demo B", rollNo: "DEMO0002", role: "student" },
+  };
+  storage.set("iceb-auth-users-v2", JSON.stringify(users));
+  const as = id => storage.set("iceb-auth-session-v2", JSON.stringify({ userId: id }));
+  as("demo-cr");
+  const initialWindows = await mockProvider.getAssessmentWindows();
+  const initialConfig = await mockProvider.getAssessmentConfig("CT1");
+  ok("demo starts CT1 open / CT2 closed and returns all canonical editor rows",
+    initialWindows[0].isOpen === true && initialWindows[1].isOpen === false
+      && initialConfig.length === 5 && initialConfig.every(row => row.is_active));
+  as("demo-a");
+  ok("demo students cannot read or mutate CR subject config",
+    (await rejects(() => mockProvider.getAssessmentConfig("CT1"))) instanceof AuthError
+      && (await rejects(() => mockProvider.updateAssessmentCourses("CT1", [{ course: "Physics", max_score: 20 }]))) instanceof AuthError);
+
+  const originalMarks = Object.fromEntries(ASSESSMENTS.CT1.courses.map(({ course }) => [course, 10]));
+  await mockProvider.submitAssessmentMarks("CT1", originalMarks);
+  as("demo-b");
+  await mockProvider.submitAssessmentMarks("CT1", originalMarks);
+  as("demo-cr");
+  await mockProvider.updateAssessmentCourses("CT1", [
+    { course: "Physics", max_score: 40 },
+    { course: "Linear Algebra & Calculus", max_score: 30 },
+  ]);
+  const deactivated = await mockProvider.getAssessmentConfig("CT1");
+  const closedWindows = await mockProvider.getAssessmentWindows();
+  ok("demo valid config soft-deactivates unselected rows, preserves old maxima and closes only CT1",
+    deactivated.filter(row => row.is_active).length === 2
+      && deactivated.find(row => row.course === "Introduction to Computer Programming").max_score === 30
+      && deactivated.find(row => row.course === "Introduction to Computer Programming").is_active === false
+      && closedWindows[0].isOpen === false && closedWindows[1].isOpen === false);
+
+  as("demo-a");
+  const reduced = await mockProvider.getAssessmentResult("CT1");
+  const reducedAll = await mockProvider.getAssessmentResult("ALL");
+  ok("demo own result and cumulative subjects use active dynamic sets and per-course maxima",
+    reduced.requiredCourses === 2 && reduced.maximum === 70 && reduced.submittedCourses === 2 && reduced.total === null && reduced.complete
+      && reduced.subjects.length === 2 && reduced.courses.every(row => Object.keys(row).join(",") === "assessment,course,max")
+      && reducedAll.requiredCourses === 6 && reducedAll.maximum === 230 && !reducedAll.complete
+      && reducedAll.subjects.every(row => row.assessment === "ALL"));
+  const rawAfterDeactivation = JSON.parse(storage.get("iceb-assessment-marks-v1"));
+  ok("demo retains every raw previous subject across soft deactivation and independent cohorts",
+    Object.keys(rawAfterDeactivation["demo-a"].CT1).length === 5
+      && reduced.subjects.find(row => row.course === "Physics").studentCount === 2);
+
+  as("demo-cr");
+  await mockProvider.setAssessmentOpen("CT1", true);
+  as("demo-a");
+  await mockProvider.submitAssessmentMarks("CT1", { Physics: 35, "Linear Algebra & Calculus": 20 });
+  const rawAfterReplacement = JSON.parse(storage.get("iceb-assessment-marks-v1"));
+  ok("demo active-only replacement upserts marks without deleting inactive raw subjects",
+    rawAfterReplacement["demo-a"].CT1.Physics === 35
+      && rawAfterReplacement["demo-a"].CT1["Introduction to Computer Programming"] === 10
+      && Object.keys(rawAfterReplacement["demo-a"].CT1).length === 5);
+
+  as("demo-cr");
+  const reactivatePayload = deactivated.map(row => ({ course: row.course, max_score: row.max_score }));
+  await mockProvider.updateAssessmentCourses("CT1", reactivatePayload);
+  as("demo-a");
+  const restored = await mockProvider.getAssessmentResult("CT1");
+  as("demo-b");
+  const other = await mockProvider.getAssessmentResult("CT1");
+  const restoredPhysics = restored.subjects.find(row => row.course === "Physics");
+  const otherPhysics = other.subjects.find(row => row.course === "Physics");
+  ok("demo reactivation restores raw rows under current maxima with independent subject ranks",
+    restored.requiredCourses === 5 && restored.maximum === 140 && restored.total === null && restored.complete
+      && restored.marks.length === 5 && other.subjects.length === 5
+      && restoredPhysics.score === 35 && restoredPhysics.rank === 1 && otherPhysics.score === 10 && otherPhysics.rank === 2
+      && restoredPhysics.studentCount === 2 && restoredPhysics.maximum === 40);
+  ok("demo reactivation preserves private per-subject ties without an overall rank",
+    restored.subjects.filter(row => ["Basics of Civil Engineering", "Basics of Mechanical Engineering", "Introduction to Computer Programming"].includes(row.course))
+      .every(row => row.rank === 1 && row.tiedWithYou === 2 && row.othersWithScore === 1)
+      && restored.rank === null && other.rank === null);
+
+  if (previousStorage) Object.defineProperty(globalThis, "localStorage", previousStorage);
+  else delete globalThis.localStorage;
+}
+
+console.log("demo subject cohorts, ceil grades, ties and cumulative independence");
+{
+  const storage = new Map();
+  const previousStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+    getItem: key => storage.has(key) ? storage.get(key) : null,
+    setItem: (key, value) => storage.set(key, String(value)),
+    removeItem: key => storage.delete(key),
+  } });
+  const users = {};
+  const ids = Array.from({ length: 11 }, (_, index) => `demo-${String(index + 1).padStart(2, "0")}`);
+  ids.forEach((id, index) => { users[`DEMO${String(index + 1).padStart(4, "0")}`] = { id, name: `Demo ${index + 1}`, rollNo: `DEMO${String(index + 1).padStart(4, "0")}`, role: "student" }; });
+  users["107125028"] = { id: "excluded-roll", name: "Excluded", rollNo: "107125028", role: "student" };
+  users.DEMO0012 = { id: "inactive", name: "Inactive", rollNo: "DEMO0012", role: "student", isActive: false };
+  const marks = Object.fromEntries(Object.values(users).map(user => [user.id, { CT1: {}, CT2: {} }]));
+  const ct2Physics = [18, 16, 20, 12, 14, 10, 8, 6, 4, 2];
+  ids.forEach((id, index) => {
+    marks[id].CT1["Linear Algebra & Calculus"] = 20 - index;
+    marks[id].CT2["Linear Algebra & Calculus"] = 17 - index;
+    if (index < 10) marks[id].CT1.Physics = [20, 20, 19, 18, 18, 17, 16, 15, 14, 13][index];
+    marks[id].CT2.Physics = index < 10 ? ct2Physics[index] : 20;
+    if (index < 3) marks[id].CT2["Energy and Environmental Engineering"] = [40, 50, 30][index];
+  });
+  for (const id of ["excluded-roll", "inactive"]) {
+    for (const assessment of ["CT1", "CT2"]) {
+      for (const { course } of ASSESSMENTS[assessment].courses) marks[id][assessment][course] = 1000;
+    }
+  }
+  storage.set("iceb-auth-users-v2", JSON.stringify(users));
+  storage.set("iceb-assessment-marks-v1", JSON.stringify(marks));
+  const as = id => storage.set("iceb-auth-session-v2", JSON.stringify({ userId: id }));
+  const ownSubject = (result, course) => result.subjects.find(item => item.course === course);
+
+  const ct1 = [];
+  for (const id of ids) {
+    as(id);
+    const result = await mockProvider.getAssessmentResult("CT1");
+    ct1.push({
+      linear: ownSubject(result, "Linear Algebra & Calculus"),
+      physics: ownSubject(result, "Physics"),
+      result,
+    });
+  }
+  ok("demo ceil S/A/B/C boundaries are subject-local ranks 2, 4 and 7 for eleven students",
+    ct1.map(row => `${row.linear.rank}:${row.linear.grade}`).join(",") === "1:S,2:S,3:A,4:A,5:B,6:B,7:B,8:C,9:C,10:C,11:C");
+  ok("demo competition ranks retain gaps and boundary ties receive the higher Physics grade",
+    ct1.map(row => `${row.physics.rank}:${row.physics.grade}`).join(",") === "1:S,1:S,3:A,4:B,4:B,6:B,7:C,8:C,9:C,10:C,null:null");
+  ok("demo subject tie counts include self, exclude self from others and compute exact class averages",
+    ct1[0].physics.tiedWithYou === 2 && ct1[0].physics.othersWithScore === 1
+      && ct1[2].physics.tiedWithYou === 1 && ct1[2].physics.othersWithScore === 0
+      && ct1[0].physics.studentCount === 10 && ct1[0].physics.classAverage === 17
+      && ct1[0].linear.studentCount === 11 && ct1[0].linear.classAverage === 15);
+  ok("demo failure to submit Physics does not block Linear and does not create fake zero/rank/grade",
+    ct1[10].physics.score === null && ct1[10].physics.percentage === null && ct1[10].physics.rank === null
+      && ct1[10].physics.tiedWithYou === null && ct1[10].physics.othersWithScore === null && ct1[10].physics.grade === null
+      && ct1[10].linear.score === 10 && ct1[10].linear.rank === 11 && ct1[10].linear.grade === "C");
+  ok("demo excludes inactive and discontinued-roll rows even when their scores would lead every course",
+    ct1[0].linear.studentCount === 11 && ct1[0].linear.classAverage === 15
+      && ct1[0].physics.studentCount === 10 && !JSON.stringify(ct1[0].result).includes("excluded-roll")
+      && !JSON.stringify(ct1[0].result).includes("107125028"));
+
+  as(ids[10]);
+  const lastCT2 = await mockProvider.getAssessmentResult("CT2");
+  const lastCT2Physics = ownSubject(lastCT2, "Physics");
+  const lastAll = await mockProvider.getAssessmentResult("ALL");
+  const lastAllPhysics = ownSubject(lastAll, "Physics");
+  const lastAllLinear = ownSubject(lastAll, "Linear Algebra & Calculus");
+  ok("CT2 can rank a caller with no CT1 mark while ALL leaves only that incomplete subject unrecorded",
+    lastCT2Physics.score === 20 && lastCT2Physics.rank === 1 && lastCT2Physics.tiedWithYou === 2
+      && lastCT2Physics.othersWithScore === 1 && lastCT2Physics.studentCount === 11 && lastCT2Physics.classAverage === 11.82
+      && lastAllPhysics.score === null && lastAllPhysics.rank === null && lastAllPhysics.grade === null
+      && lastAllPhysics.studentCount === 10 && lastAllPhysics.classAverage === 28
+      && lastAllLinear.score === 17 && lastAllLinear.maximum === 40 && lastAllLinear.percentage === 42.5
+      && lastAllLinear.rank === 11 && lastAllLinear.classAverage === 27 && lastAllLinear.grade === "C");
+
+  as(ids[0]);
+  const firstCT2 = await mockProvider.getAssessmentResult("CT2");
+  const firstAll = await mockProvider.getAssessmentResult("ALL");
+  const cumulativePhysics = ownSubject(firstAll, "Physics");
+  ok("ALL sums CT1+CT2 within Physics only and ranks the ten complete same-course pairs",
+    cumulativePhysics.assessment === "ALL" && cumulativePhysics.score === 38 && cumulativePhysics.maximum === 40
+      && cumulativePhysics.percentage === 95 && cumulativePhysics.studentCount === 10
+      && cumulativePhysics.classAverage === 28 && cumulativePhysics.rank === 2 && cumulativePhysics.grade === "A"
+      && cumulativePhysics.tiedWithYou === 1 && cumulativePhysics.othersWithScore === 0);
+  const allEnergy = ownSubject(firstAll, "Energy and Environmental Engineering");
+  const ct2Energy = ownSubject(firstCT2, "Energy and Environmental Engineering");
+  ok("CT2-only Energy is identical in ALL except for its exact ALL assessment label",
+    { ...allEnergy, assessment: "CT2" }.score === ct2Energy.score
+      && JSON.stringify({ ...allEnergy, assessment: "CT2" }) === JSON.stringify(ct2Energy));
+  ok("CT2-only Energy retains its own independent cohort and maximum in cumulative results",
+    allEnergy.score === 40 && allEnergy.maximum === 50 && allEnergy.percentage === 80
+      && allEnergy.studentCount === 3 && allEnergy.classAverage === 40 && allEnergy.rank === 2 && allEnergy.grade === "B");
+  ok("demo responses derive only own stage prefill marks and expose no other-user marks or identity rows",
+    firstCT2.marks.length === 3 && firstCT2.marks.every(mark => Object.keys(mark).join(",") === "course,score")
+      && firstAll.marks.length === 0 && firstAll.total === null && firstAll.rank === null
+      && firstAll.subjects.every(subject => Object.keys(subject).length === 11));
+
+  marks[ids[0]].CT1["Linear Algebra & Calculus"] = 0.1;
+  marks[ids[0]].CT2["Linear Algebra & Calculus"] = 0.2;
+  marks[ids[1]].CT1["Linear Algebra & Calculus"] = 0.3;
+  marks[ids[1]].CT2["Linear Algebra & Calculus"] = 0;
+  storage.set("iceb-assessment-marks-v1", JSON.stringify(marks));
+  as(ids[0]);
+  const decimalFirst = ownSubject(await mockProvider.getAssessmentResult("ALL"), "Linear Algebra & Calculus");
+  as(ids[1]);
+  const decimalSecond = ownSubject(await mockProvider.getAssessmentResult("ALL"), "Linear Algebra & Calculus");
+  ok("binary floating point artefacts cannot split exact cumulative decimal ties",
+    decimalFirst.score === 0.3 && decimalSecond.score === 0.3 && decimalFirst.rank === decimalSecond.rank
+      && decimalFirst.tiedWithYou === 2 && decimalFirst.othersWithScore === 1
+      && decimalSecond.tiedWithYou === 2 && decimalSecond.othersWithScore === 1);
+
+  if (previousStorage) Object.defineProperty(globalThis, "localStorage", previousStorage);
+  else delete globalThis.localStorage;
 }
 
 console.log("closed doors");

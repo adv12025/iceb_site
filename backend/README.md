@@ -40,14 +40,20 @@ backend/
     │   ├── 0002_official_class_attendance.sql  CR daily absentee editor + official-record locks
     │   ├── 0003_student_attendance_view_only.sql removes every student attendance-mark write
     │   ├── 0004_extra_classes.sql             live CR-added one-off classes with public schedule reads
-    │   └── 0005_class_cancellations.sql       live not-held classes and whole-day holidays
+    │   ├── 0005_class_cancellations.sql       live not-held classes and whole-day holidays
+    │   ├── 0006_assessment_results.sql        private CT1/CT2 marks, submission windows and legacy aggregate RPC
+    │   ├── 0007_editable_assessment_courses.sql CR-editable active subjects and per-subject maxima
+    │   └── 0008_subject_relative_grades.sql   independent subject cohorts, ranks, ties and S/A/B/C grades
     └── tests/
         ├── _supabase_stub.sql                  test-only imitation of Supabase's login tables (never run on real Supabase)
         ├── 0001_identity_and_attendance.test.sql   stage 1 identity and personal-row security tests
         ├── 0002_official_class_attendance.test.sql stage 2 CR saves and official-lock tests
         ├── 0003_student_attendance_view_only.test.sql final view-only and write-block tests
         ├── 0004_extra_classes.test.sql         public-read/private-write extra-class tests
-        └── 0005_class_cancellations.test.sql   holiday/cancellation authorization and restore tests
+        ├── 0005_class_cancellations.test.sql   holiday/cancellation authorization and restore tests
+        ├── 0006_assessment_results.test.sql    stage gates, marks privacy and exact rank/tie tests
+        ├── 0007_editable_assessment_courses.test.sql editor authorization, atomicity, soft deactivation and reactivation tests
+        └── 0008_subject_relative_grades.test.sql subject-local cohorts, exact cumulative sums and grade-boundary tests
 ```
 
 ## Run the tests (any time, nothing is installed or changed)
@@ -63,7 +69,7 @@ Needs PostgreSQL installed (it is on your PC: `C:\Program Files\PostgreSQL\18`).
 
 ## The database design (stage 1)
 
-Five tables, all with **row-level security ON**: personal rows stay private, and only public schedule fields for extras/cancellations are readable by visitors.
+Eight tables, all with **row-level security ON**: personal rows stay private, and only public schedule fields for extras/cancellations are readable by visitors.
 
 | Table | One row per | Who can do what |
 |---|---|---|
@@ -72,6 +78,9 @@ Five tables, all with **row-level security ON**: personal rows stay private, and
 | `attendance_settings` | student | student: read / save **own** attendance limit (50-100) |
 | `extra_classes` | one-off class | anyone: read schedule fields only. CR alone adds/deletes through secure RPCs; audit fields stay private |
 | `class_cancellations` | not-held course / whole-day holiday | anyone: read public declaration fields only. CR declares/restores through secure RPCs; audit fields stay private |
+| `assessment_windows` | active CT submission window | signed-in users read only assessment/is_open. CR alone opens/closes through RPC |
+| `assessment_courses` | configured subject in a stage | signed-in users read public config; active CR edits selection/maxima only through secure RPCs |
+| `assessment_marks` | (student, subject, stage) | strictly own rows via RLS. CR/students write only their own complete subjects through the private RPC; no admin read/list access in the app |
 
 `profiles` columns: `id` (matches the login account), `roll_no` (unique, 6-12 capital letters/digits), `name`, `email` (optional),
 `role` (`student` or `cr`), `must_change_password` (true until the student picks their own password), `created_at`.
@@ -87,6 +96,20 @@ The `/admin` **Schedule editor → Extra classes** form creates one-off classes 
 ### Not-held classes and holidays (migration 0005)
 
 The **Schedule editor** also declares individual courses not held or an entire day a holiday (`course = '*'`). CR-only RPCs validate and create declarations; public fields merge into the same live schedule as extra classes. Matching regular/extra sessions are excluded from attendance and public schedule calculations, including extras on a holiday. The student calendar/day view identifies whole-day holidays. Removing a live declaration restores the previously excluded timetable entries without deleting historical attendance records.
+
+### Private assessment results (migration 0006)
+
+CT1 initially contains five subjects worth **110 total**; CT2 repeats those maxima and adds **Energy and Environmental Engineering (50)** for **160 total**. Their configured cumulative maxima initially sum to **270**. `is_active` was added to profiles; roll `107125028` alone is set inactive during this migration. Students write only their own complete stage marks while that stage is open, through a security-definer RPC that validates every required course atomically. The legacy `get_my_assessment_result` aggregate RPC never accepts a target user ID. Students see only their own raw marks, and the CR interface never queries a leaderboard. The current results UI uses migration 0008's independent subject RPC instead of this legacy total-based presentation.
+
+### Editable assessment courses (migration 0007)
+
+Active CRs can read every canonical subject (including inactive rows), select a nonempty subset and set finite maxima greater than zero and at most 1000. A valid save updates selection/order/maxima atomically and closes that stage until deliberately reopened. Unselected subjects are soft-deactivated, preserving their raw marks and previous maximum for later reactivation. Public result wrappers derive active `courses` and current maxima from returned subjects only. For cumulative results, each course requires only its own currently active CT1/CT2 stage entries, not completion of unrelated subjects. The editor remains privacy-safe and never reads student names or marks.
+
+### Subject-wise relative grades (migration 0008)
+
+`get_my_subject_grades(p_assessment)` accepts exactly CT1, CT2 or ALL and returns only `{ assessment, isOpen, subjects }`. Every active course is an independent class: its `studentCount` and `classAverage` include active students who completed that course alone, and its own score, percentage, competition `rank`, `tiedWithYou` and `othersWithScore` describe only the caller. Missing caller marks return null rank-like fields without hiding the course's other aggregate statistics. No other student's identity or raw row is returned.
+
+ALL groups required stages by course and sums raw CT1 + CT2 marks only within that course; a course active in just one stage uses that stage alone. An incomplete same-course pair is unrecorded even when other courses are complete. There is **no all-subject combined-total ranking**. Relative grades use competition position and ceil-rounded cohort boundaries: S = top 10%, A = next 20%, B = next 30%, C = remaining 40%; ties receive the higher boundary grade, with D retained as a future fallback. The frontend and browser demo use this same contract, derive stage form prefill/current maxima from returned subjects, and render independent subject cards.
 
 ### How "username = roll number" works
 Supabase Auth wants an email. Each student's account email is **`<roll number in lowercase>@iceb.local`** (not a real mailbox, never
@@ -121,8 +144,8 @@ What is left is the part only you can do, because it touches your account and yo
 
 ### A. Load the design into your project
 1. Supabase dashboard -> your project -> left menu **SQL Editor** -> **New query**.
-2. Apply `backend/supabase/migrations/0001_identity_and_attendance.sql`, `0002_official_class_attendance.sql`, `0003_student_attendance_view_only.sql`, `0004_extra_classes.sql`, and `0005_class_cancellations.sql` **in that order**. Open each in Notepad or VS Code, copy everything, paste it into the editor, and click **Run**. On an existing project, run only the migrations not applied previously (never re-run an applied migration).
-3. You should see "Success" after each migration. Migration 0002 enables daily attendance recording; 0003 makes students view-only; 0004 enables live extras; 0005 enables not-held classes and holiday declarations. Then open **Table Editor**: five tables (`profiles`, `attendance_marks`, `attendance_settings`, `extra_classes`, `class_cancellations`), each marked **RLS enabled**. If something errors, send me the red message.
+2. Apply `backend/supabase/migrations/0001_identity_and_attendance.sql`, `0002_official_class_attendance.sql`, `0003_student_attendance_view_only.sql`, `0004_extra_classes.sql`, `0005_class_cancellations.sql`, `0006_assessment_results.sql`, `0007_editable_assessment_courses.sql`, and `0008_subject_relative_grades.sql` **in that order**. Open each in Notepad or VS Code, copy everything, paste it into the editor, and click **Run**. On an existing project, run only the migrations not applied previously (never re-run an applied migration).
+3. You should see "Success" after each migration. Migration 0002 enables daily attendance recording; 0003 makes students view-only; 0004 enables live extras; 0005 enables not-held classes and holiday declarations; 0006 enables private CT marks; 0007 enables CR-editable subjects and maxima; 0008 enables independent subject ranks and relative grades. Then open **Table Editor**: eight tables (`profiles`, `attendance_marks`, `attendance_settings`, `extra_classes`, `class_cancellations`, `assessment_windows`, `assessment_courses`, `assessment_marks`), each marked **RLS enabled**. If something errors, send me the red message.
 
 ### B. Put your secret settings on your PC (never in chat or git)
 1. Copy `backend/.env.example` to `backend/.env.local`.

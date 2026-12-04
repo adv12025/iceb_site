@@ -17,6 +17,7 @@ import ScheduleDock from "./ScheduleDock";
 import Announcements from "./Announcements";
 import Notes from "./Notes";
 import TrackerModal from "./attendance/TrackerModal";
+import ResultsModal from "./results/ResultsModal";
 import Links from "./Links";
 
 const BASE = { announcements: ANNOUNCEMENTS, notes: NOTES, links: LINKS, changes: SCHEDULE_CHANGES, timetable: TIMETABLE };
@@ -25,9 +26,12 @@ export default function Hub({ content }) {
   const [sheet, setSheet] = useState(null);
   const [active, setActive] = useState("");
   const [tracker, setTracker] = useState(false);
+  const [resultsOpen, setResultsOpen] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
-  const openTracker = () => { history.pushState(null, "", "#attendance"); setTracker(true); };
+  const openTracker = () => { setResultsOpen(false); history.pushState(null, "", "#attendance"); setTracker(true); };
   const closeTracker = () => { setTracker(false); if (location.hash === "#attendance") history.back(); };
+  const openResults = () => { setTracker(false); history.pushState(null, "", "#results"); setResultsOpen(true); };
+  const closeResults = () => { setResultsOpen(false); if (location.hash === "#results") history.back(); };
   const search = useRef(null);
   const { changes: liveChanges } = useExtraClasses();
   const data = useMemo(() => {
@@ -38,9 +42,12 @@ export default function Hub({ content }) {
 
   useEffect(() => { loadSheet(BASE).then(setSheet); }, []);
 
-  /* #attendance in the address opens the tracker; Back closes it */
+  /* Account deep links open their own full-screen page; Back closes it. */
   useEffect(() => {
-    const sync = () => setTracker(location.hash === "#attendance");
+    const sync = () => {
+      setTracker(location.hash === "#attendance");
+      setResultsOpen(location.hash === "#results");
+    };
     sync();
     addEventListener("hashchange", sync);
     addEventListener("popstate", sync);
@@ -61,7 +68,7 @@ export default function Hub({ content }) {
     <>
       <Background />
 
-      <Header active={active} onOpenTracker={openTracker} onOpenSchedule={() => setScheduleOpen(true)} />
+      <Header active={active} onOpenTracker={openTracker} onOpenResults={openResults} onOpenSchedule={() => setScheduleOpen(true)} />
 
       <main>
         <Hero q={q} setQ={setQ} search={search} onOpenTracker={openTracker} announcements={data.announcements} query={query} />
@@ -75,6 +82,7 @@ export default function Hub({ content }) {
 
       <ScheduleDock open={scheduleOpen} onToggle={() => setScheduleOpen(value => !value)} onClose={() => setScheduleOpen(false)} changes={data.changes} timetable={data.timetable} />
       <TrackerModal open={tracker} onClose={closeTracker} timetable={data.timetable} changes={data.changes} />
+      <ResultsModal open={resultsOpen} onClose={closeResults} />
     </>
   );
 }
