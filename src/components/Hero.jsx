@@ -13,7 +13,7 @@ export default function Hero({ q, setQ, search, onOpenTracker, announcements, qu
     <section id="home" className="mx-auto grid max-w-[1080px] gap-8 px-5 pb-4 pt-10 sm:pt-12 lg:grid-cols-[minmax(0,1fr)_390px] lg:items-start">
       <div className="relative min-w-0">
         <span aria-hidden className="absolute -top-5 left-0 h-0.5 w-48 bg-gradient-to-r from-cyan-200 via-sky-400 to-blue-600 shadow-[0_0_18px_rgba(59,130,246,.45)] dark:from-rose-800 dark:via-red-600 dark:to-rose-400 dark:shadow-[0_0_18px_rgba(225,29,72,.5)]" />
-        <p className="mb-4 text-4xl font-extrabold tracking-tight text-mute drop-shadow-[0_0_18px_rgba(34,211,238,.22)] sm:text-5xl">Hi, <span className="bg-gradient-to-r from-sky-600 via-cyan-500 to-blue-700 bg-clip-text text-transparent drop-shadow-[0_0_16px_rgba(37,99,235,.2)] dark:from-rose-600 dark:via-red-500 dark:to-rose-300">{firstName || "there"}</span> 👋</p>
+        <p className="mb-4 text-4xl font-extrabold tracking-tight text-mute drop-shadow-[0_0_18px_rgba(34,211,238,.22)] sm:text-5xl">Hi, <span className="bg-gradient-to-r from-sky-600 via-cyan-500 to-blue-700 bg-clip-text text-transparent drop-shadow-[0_0_16px_rgba(37,99,235,.2)] dark:from-blue-600 dark:via-sky-500 dark:to-cyan-300">{firstName || "there"}</span> 👋</p>
         <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/70 bg-card/80 px-3 py-1 text-sm font-semibold text-mute shadow-sm backdrop-blur-xl dark:border-sky-200/15">
           <span className="size-2 rounded-full bg-gradient-to-br from-cyan-200 to-blue-600 shadow-[0_0_10px_rgba(59,130,246,.38)] dark:from-red-800 dark:to-rose-400" />{SITE.batch}
         </p>

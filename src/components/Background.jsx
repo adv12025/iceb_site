@@ -8,7 +8,7 @@ const CUBES = [
 function IceCube({ id, x, y, size, angle, delay, opacity }) {
   return (
     <div className="absolute" style={{ left: `${x}%`, top: `${y}%`, width: size, transform: `rotate(${angle}deg)`, opacity }} aria-hidden>
-      <svg viewBox="0 0 160 180" className="h-auto w-full animate-[ice-float_14s_ease-in-out_infinite] drop-shadow-[0_18px_24px_rgba(2,132,199,.12)] dark:drop-shadow-[0_18px_26px_rgba(225,29,72,.14)]" style={{ animationDelay: delay }}>
+      <svg viewBox="0 0 160 180" className="h-auto w-full animate-[ice-float_14s_ease-in-out_infinite] drop-shadow-[0_18px_24px_rgba(2,132,199,.12)] dark:drop-shadow-[0_18px_26px_rgba(56,189,248,.2)]" style={{ animationDelay: delay }}>
         <defs>
           <linearGradient id={`${id}-top`} x1="0" y1="0" x2="1" y2="1">
             <stop stopColor="var(--cube-shine)" stopOpacity=".9" />

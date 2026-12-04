@@ -19,7 +19,7 @@ export default function ClubSportsPanel({ items, query }) {
           <h2 id="clubs-sports-title" className="mt-1 text-xl font-extrabold text-ink">Clubs & Sports</h2>
           <p className="mt-1 text-sm text-mute">A separate space for activities beyond classes.</p>
         </div>
-        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-sky-600 via-blue-500 to-blue-700 dark:from-red-950 dark:via-red-800 dark:to-red-600 text-xl text-white shadow-sm" aria-hidden>✦</span>
+        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-sky-600 via-blue-500 to-blue-700 dark:from-blue-950 dark:via-blue-800 dark:to-sky-600 text-xl text-white shadow-sm" aria-hidden>✦</span>
       </div>
 
       <div className="mt-4 grid gap-5 lg:max-h-[calc(100vh-11rem)] lg:overflow-y-auto lg:pr-1">

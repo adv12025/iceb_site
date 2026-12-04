@@ -8,7 +8,7 @@ import ResultSummary from "./ResultSummary";
 
 const EMPTY_RESULTS = { CT1: null, CT2: null, ALL: null };
 const EMPTY_DIRTY = { CT1: false, CT2: false };
-const inputClass = "w-full rounded-xl border border-line bg-solid px-3 py-2.5 text-sm text-ink outline-none transition focus:border-indigo-500 read-only:bg-soft read-only:text-mute disabled:cursor-wait disabled:opacity-60 dark:focus:border-rose-400";
+const inputClass = "w-full rounded-xl border border-line bg-solid px-3 py-2.5 text-sm text-ink outline-none transition focus:border-indigo-500 read-only:bg-soft read-only:text-mute disabled:cursor-wait disabled:opacity-60 dark:focus:border-sky-400";
 
 function courseInputs(assessment, result, previous = null) {
   const scores = new Map((result?.marks || []).map(mark => [mark.course, mark.score]));
@@ -121,7 +121,7 @@ export default function Results() {
         <div className="mb-3 text-4xl">🔒</div>
         <h2 className="mb-2 text-xl font-bold">Log in to see your results</h2>
         <p className="mb-5 text-sm text-mute">Your subject marks, independent subject ranks and relative grades are private to your account. Use the same roll-number login as the rest of the hub.</p>
-        <button onClick={() => openAuth("login")} className="rounded-xl bg-gradient-to-br from-indigo-600 to-violet-500 px-6 py-2.5 font-bold text-white transition hover:brightness-110 dark:from-rose-700 dark:to-red-500">Log in</button>
+        <button onClick={() => openAuth("login")} className="rounded-xl bg-gradient-to-br from-indigo-600 to-violet-500 px-6 py-2.5 font-bold text-white transition hover:brightness-110 dark:from-blue-700 dark:to-sky-500">Log in</button>
       </div>
     );
   }
@@ -150,7 +150,7 @@ export default function Results() {
 
       <div className="mb-5 flex rounded-xl border border-line bg-card p-1" role="tablist" aria-label="Assessment results">
         {ASSESSMENT_TABS.map(tab => (
-          <button key={tab.id} id={`result-tab-${tab.id}`} role="tab" aria-selected={active === tab.id} aria-controls={`result-panel-${tab.id}`} onClick={() => selectTab(tab.id)} className={cx("flex-1 rounded-lg px-3 py-2.5 text-sm font-semibold transition", active === tab.id ? "bg-gradient-to-br from-indigo-600 to-violet-500 text-white dark:from-rose-800 dark:to-red-600" : "text-mute hover:bg-soft hover:text-ink")}>
+          <button key={tab.id} id={`result-tab-${tab.id}`} role="tab" aria-selected={active === tab.id} aria-controls={`result-panel-${tab.id}`} onClick={() => selectTab(tab.id)} className={cx("flex-1 rounded-lg px-3 py-2.5 text-sm font-semibold transition", active === tab.id ? "bg-gradient-to-br from-indigo-600 to-violet-500 text-white dark:from-blue-800 dark:to-sky-600" : "text-mute hover:bg-soft hover:text-ink")}>
             {tab.label}
           </button>
         ))}
@@ -200,7 +200,7 @@ export default function Results() {
                   </div>
                   {formErrors.form && <p className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-400" role="alert">{formErrors.form}</p>}
                   <div className="flex flex-wrap items-center gap-3">
-                    <button type="submit" disabled={!editable} className="rounded-xl bg-gradient-to-br from-indigo-600 to-violet-500 px-5 py-2.5 text-sm font-bold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45 dark:from-rose-800 dark:to-red-600">{saving ? "Saving marks…" : loading ? "Syncing…" : result.isOpen ? `Save ${active} marks` : `${active} is closed`}</button>
+                    <button type="submit" disabled={!editable} className="rounded-xl bg-gradient-to-br from-indigo-600 to-violet-500 px-5 py-2.5 text-sm font-bold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45 dark:from-blue-800 dark:to-sky-600">{saving ? "Saving marks…" : loading ? "Syncing…" : result.isOpen ? `Save ${active} marks` : `${active} is closed`}</button>
                     <p className="max-w-xl text-xs leading-relaxed text-mute">{result.isOpen ? "Saving replaces this stage’s complete subject object only. Blank or invalid scores are never sent." : "The CR has closed editing. Your previously saved marks remain visible above; blanks mean no saved mark, not zero."}</p>
                   </div>
                 </form>

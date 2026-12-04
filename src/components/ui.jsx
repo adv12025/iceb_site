@@ -27,7 +27,7 @@ export function Chips({ items, value, onPick, label }) {
       {items.map(i => (
         <button key={i} onClick={() => onPick(i)}
           className={cx("rounded-full border px-3.5 py-1.5 text-sm font-semibold capitalize transition",
-            value === i ? "border-transparent bg-gradient-to-br from-sky-600 via-blue-500 to-blue-700 text-white shadow-[0_6px_22px_-8px_rgba(37,99,235,.45)] dark:from-red-950 dark:via-red-800 dark:to-red-600 dark:shadow-[0_6px_22px_-8px_rgba(225,29,72,.45)]" : "border-line bg-card text-ink hover:border-accent")}>
+            value === i ? "border-transparent bg-gradient-to-br from-sky-600 via-blue-500 to-blue-700 text-white shadow-[0_6px_22px_-8px_rgba(37,99,235,.45)] dark:from-blue-950 dark:via-blue-800 dark:to-sky-600 dark:shadow-[0_6px_22px_-8px_rgba(56,189,248,.4)]" : "border-line bg-card text-ink hover:border-accent")}>
           {label && i !== "all" ? label(i).label : i}
         </button>
       ))}

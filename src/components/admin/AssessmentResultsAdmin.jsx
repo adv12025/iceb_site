@@ -165,7 +165,7 @@ export default function AssessmentResultsAdmin() {
                   <span className={cx("rounded-full px-2.5 py-1 text-xs font-bold", window.isOpen ? "bg-emerald-500/10 text-emerald-400" : "bg-soft text-mute")}>{window.isOpen ? "Open" : "Closed"}</span>
                 </div>
                 <p className="mt-4 text-sm leading-relaxed text-mute">{window.isOpen ? "Students can currently save a complete set of marks or replace their previous submission under the active subject configuration." : "Student editing is blocked. Students can still view their own previously saved marks and aggregate results, but cannot save changes."}</p>
-                <button onClick={() => toggle(window.assessment, window.isOpen)} disabled={loading || !!busy} aria-pressed={window.isOpen} className={cx("mt-4 w-full rounded-xl px-4 py-2.5 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-50", window.isOpen ? "border border-rose-500/30 bg-rose-500/5 text-rose-400 hover:bg-rose-500/10" : "bg-gradient-to-br from-indigo-600 to-violet-500 text-white hover:brightness-110 dark:from-rose-800 dark:to-red-600")}>
+                <button onClick={() => toggle(window.assessment, window.isOpen)} disabled={loading || !!busy} aria-pressed={window.isOpen} className={cx("mt-4 w-full rounded-xl px-4 py-2.5 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-50", window.isOpen ? "border border-rose-500/30 bg-rose-500/5 text-rose-400 hover:bg-rose-500/10" : "bg-gradient-to-br from-indigo-600 to-violet-500 text-white hover:brightness-110 dark:from-blue-800 dark:to-sky-600")}>
                   {pending ? "Updating…" : `${window.isOpen ? "Close" : "Open"} ${window.assessment} submissions`}
                 </button>
               </section>
@@ -185,7 +185,7 @@ export default function AssessmentResultsAdmin() {
 
         <div className="mt-4 flex w-fit rounded-xl border border-line bg-solid p-1" role="tablist" aria-label="Assessment configuration stage">
           {["CT1", "CT2"].map(assessment => (
-            <button key={assessment} id={`config-tab-${assessment}`} role="tab" aria-selected={configStage === assessment} aria-controls="assessment-config-panel" onClick={() => { setConfigStage(assessment); setError(""); setNotice(""); }} disabled={!!busy} className={cx("rounded-lg px-5 py-2 text-sm font-semibold transition", configStage === assessment ? "bg-gradient-to-br from-indigo-600 to-violet-500 text-white dark:from-rose-800 dark:to-red-600" : "text-mute hover:bg-soft hover:text-ink")}>{assessment}</button>
+            <button key={assessment} id={`config-tab-${assessment}`} role="tab" aria-selected={configStage === assessment} aria-controls="assessment-config-panel" onClick={() => { setConfigStage(assessment); setError(""); setNotice(""); }} disabled={!!busy} className={cx("rounded-lg px-5 py-2 text-sm font-semibold transition", configStage === assessment ? "bg-gradient-to-br from-indigo-600 to-violet-500 text-white dark:from-blue-800 dark:to-sky-600" : "text-mute hover:bg-soft hover:text-ink")}>{assessment}</button>
           ))}
         </div>
 
@@ -212,14 +212,14 @@ export default function AssessmentResultsAdmin() {
                       </label>
                       <label htmlFor={inputId} className="grid gap-1 text-xs font-semibold text-mute">
                         Maximum marks
-                        <input id={inputId} aria-label={`${row.course} maximum marks`} type="number" inputMode="decimal" min="0" max="1000" step="any" value={row.max} onChange={event => updateDraft(configStage, index, { max: event.target.value })} disabled={!row.active || loading || !!busy} className="w-full rounded-lg border border-line bg-solid px-3 py-2 text-sm font-normal text-ink outline-none transition focus:border-indigo-500 disabled:cursor-not-allowed disabled:opacity-55 dark:focus:border-rose-400" />
+                        <input id={inputId} aria-label={`${row.course} maximum marks`} type="number" inputMode="decimal" min="0" max="1000" step="any" value={row.max} onChange={event => updateDraft(configStage, index, { max: event.target.value })} disabled={!row.active || loading || !!busy} className="w-full rounded-lg border border-line bg-solid px-3 py-2 text-sm font-normal text-ink outline-none transition focus:border-indigo-500 disabled:cursor-not-allowed disabled:opacity-55 dark:focus:border-sky-400" />
                       </label>
                     </div>
                   );
                 })}
               </div>
               <div className="mt-4 flex flex-wrap items-center gap-3">
-                <button onClick={() => saveConfig(configStage)} disabled={loading || !!busy} className="rounded-xl bg-gradient-to-br from-indigo-600 to-violet-500 px-5 py-2.5 text-sm font-bold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 dark:from-rose-800 dark:to-red-600">{configBusy ? "Saving subjects…" : `Save ${configStage} subjects`}</button>
+                <button onClick={() => saveConfig(configStage)} disabled={loading || !!busy} className="rounded-xl bg-gradient-to-br from-indigo-600 to-violet-500 px-5 py-2.5 text-sm font-bold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 dark:from-blue-800 dark:to-sky-600">{configBusy ? "Saving subjects…" : `Save ${configStage} subjects`}</button>
                 <p className="max-w-xl text-xs leading-relaxed text-mute">Only selected {configStage} subject names and numeric maxima are sent. A successful save closes {configStage}; use its Open button above before students enter new marks.</p>
               </div>
             </>
