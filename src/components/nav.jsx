@@ -3,7 +3,7 @@
 export const NAV = [
   ["schedule", "Schedule"],
   ["announcements", "Announcements"],
-  ["clubs", "Clubs", "/clubs"],
+  ["clubs", "Club Space", "/clubs"],
   ["notes", "Notes"],
   ["archive", "Archive", "/archive"],
   ["links", "Links"],

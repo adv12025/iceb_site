@@ -1,5 +1,6 @@
-/* Official faculty advisors for clubs (AY 2025–2027), transcribed from the
-   NIT Tiruchirappalli Dean (Students' Welfare) notice dated 6 August 2026.
+/* Official club data reviewed against NIT Tiruchirappalli sources on 5 December 2026.
+   Faculty advisors for clubs (AY 2025–2027) are transcribed from the Dean
+   (Students' Welfare) notice dated 6 August 2026.
    IDs are stable keys for club-specific announcements and personal pins. */
 
 const advisor = (name, department, email, phone) => ({ name, department, email, phone });
@@ -8,13 +9,15 @@ export const CLUB_SOURCE = {
   title: "Faculty Advisors for Clubs (AY 2025–2027)",
   authority: "Office of the Dean (Students' Welfare), NIT Tiruchirappalli",
   date: "6 August 2026",
+  url: "https://www.nitt.edu/home/students/clubsnassocs/Faculty_Advisors_Clubs_2025-27.pdf",
+  checkedOn: "5 December 2026",
 };
 
 export const CLUBS = [
   // TECHNICAL
   { id: "180dc", name: "180DC", category: "technical", advisors: [advisor("Dr. N. Maneesha", "HSS", "maneesha@nitt.edu", "8681041511")] },
   { id: "3d-aeromodelling", name: "3D Aeromodelling", category: "technical", advisors: [advisor("Dr. R. Prakash", "Mechanical Engineering", "rprakash@nitt.edu", "9444810545")] },
-  { id: "delta-force", name: "Delta force", category: "technical", advisors: [advisor("Dr. A. Santhanavijayan", "CSE", "vijayana@nitt.edu", "9940839965")] },
+  { id: "delta-force", name: "Delta force", category: "technical", advisors: [advisor("Dr. A. Santhanavijayan", "CSE", "vijayana@nitt.edu", "9940839665")] },
   { id: "designers-consortium", name: "Designer's Consortium", category: "technical", advisors: [advisor("Dr. P. Prabu", "Civil Engineering", "prabu@nitt.edu", "9994435153")] },
   { id: "ever", name: "EVER", category: "technical", advisors: [advisor("Dr. Vinothkumar G", "MME", "vinothkumar@nitt.edu", "9345622864")] },
   { id: "graphique", name: "Graphique", category: "technical", advisors: [advisor("Dr. Matruprasad Rout", "Production Engineering", "matruprasad@nitt.edu", "9002319685")] },
@@ -42,7 +45,7 @@ export const CLUBS = [
 
   // SOCIAL
   { id: "akkara", name: "Akkara", category: "social", advisors: [advisor("Dr. Sovanjyoti Giri", "ECE", "sovanjyoti@nitt.edu", "9536899855")] },
-  { id: "apekshaa", name: "Apekshaa", category: "social", advisors: [advisor("Dr. Josephine,R.L", "EEE", "josephinerl@nitt.edu", "9750541213")] },
+  { id: "apekshaa", name: "Apekshaa", category: "social", advisors: [advisor("Dr. Josephine.R.L", "EEE", "josephinerl@nitt.edu", "9750541213")] },
   { id: "enrich", name: "Enrich", category: "social", advisors: [
     advisor("Dr. C. Arivazhagan", "Chemistry", "arivazhagan@nitt.edu", "8056672406"),
     advisor("Dr. R. Vishnu Priya", "CA", "vishnupriya@nitt.edu", "9486072557"),

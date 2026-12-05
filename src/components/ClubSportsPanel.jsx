@@ -23,8 +23,9 @@ export default function ClubSportsPanel({ items, query }) {
         <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-sky-600 via-blue-500 to-blue-700 dark:from-blue-950 dark:via-blue-800 dark:to-sky-600 text-xl text-white shadow-sm" aria-hidden>✦</span>
       </div>
 
-      <Link href="/clubs" className="mt-4 flex items-center justify-between rounded-xl border border-line bg-solid/60 px-4 py-2.5 text-sm font-bold text-accent transition hover:border-accent hover:bg-soft">
-        Explore all clubs <span aria-hidden>→</span>
+      <Link href="/clubs" className="group mt-4 flex items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-sky-600 via-blue-600 to-cyan-600 px-4 py-3 text-white shadow-[0_10px_25px_-12px_rgba(2,132,199,.65)] transition hover:brightness-110 dark:from-blue-900 dark:via-sky-800 dark:to-blue-900">
+        <span><span className="block text-sm font-extrabold">Club Space</span><span className="mt-0.5 block text-[11px] font-medium text-sky-100">Official profiles & your favourites</span></span>
+        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-xl bg-white/15 text-lg transition group-hover:translate-x-0.5">↗</span>
       </Link>
 
       <div className="mt-4 grid gap-5 lg:max-h-[calc(100vh-11rem)] lg:overflow-y-auto lg:pr-1">

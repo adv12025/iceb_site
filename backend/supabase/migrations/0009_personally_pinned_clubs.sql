@@ -5,7 +5,9 @@
 -- A club id is a client-owned slug, not necessarily a UUID. Pins are strictly
 -- personal: authenticated users may SELECT only their own rows, and every write
 -- goes through toggle_club_pin below. No aggregate/admin favorite lists exist.
-create table public.club_pins (
+-- Safe to rerun after a 42P07 "relation already exists" SQL Editor error: keep
+-- the table and its pins, then reapply this migration's policy and RPC definitions.
+create table if not exists public.club_pins (
   user_id uuid not null references auth.users (id) on delete cascade,
   club_id text not null,
   created_at timestamptz not null default now(),
@@ -23,13 +25,14 @@ revoke all on public.club_pins from public, anon, authenticated, service_role;
 grant select on public.club_pins to authenticated;
 grant select, insert, update, delete on public.club_pins to service_role;
 
+drop policy if exists club_pins_select_own on public.club_pins;
 create policy club_pins_select_own on public.club_pins
   for select to authenticated
   using (user_id = auth.uid());
 
 -- Return only the caller's canonical club ids. In particular, do not return a
 -- user id, profile data, per-club counts, or any ranking information.
-create function public.get_my_club_pins()
+create or replace function public.get_my_club_pins()
 returns jsonb
 language plpgsql
 stable
@@ -68,7 +71,7 @@ grant execute on function public.get_my_club_pins() to authenticated;
 -- devices, so concurrent requests cannot both take the same initial branch and
 -- collide on the (user_id, club_id) primary key. Authorization precedes all
 -- caller-controlled validation, and every row operation is scoped to auth.uid().
-create function public.toggle_club_pin(p_club_id text)
+create or replace function public.toggle_club_pin(p_club_id text)
 returns jsonb
 language plpgsql
 security definer

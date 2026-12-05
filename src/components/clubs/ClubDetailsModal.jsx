@@ -3,12 +3,18 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { CLUB_SOURCE } from "@/data/clubs";
+import { CLUB_PROFILES, CLUB_PROFILE_REVIEW_DATE } from "@/data/club-profiles";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { AnnouncementCard } from "@/components/Announcements";
 import { cx } from "@/components/ui";
 import ClubPinButton from "./ClubPinButton";
 
 const capitalize = value => value.charAt(0).toUpperCase() + value.slice(1);
+const SOURCE_BADGES = {
+  profile: "Source: NITT & NITT-linked club profiles",
+  history: "Source: dated NITT council reports",
+  listing: "Official advisor list · no dedicated profile found",
+};
 const localToday = () => {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -74,6 +80,7 @@ export default function ClubDetailsModal({ club, announcements, pins, onClose })
 
   const list = tab === "announcements" ? clubUpdates : upcoming;
   const labelledBy = `club-${club.id}-title`;
+  const profile = CLUB_PROFILES[club.id];
 
   return (
     <div className="fixed inset-0 z-40 overflow-y-auto bg-black/55 p-3 backdrop-blur-sm sm:p-5" onMouseDown={event => event.target === event.currentTarget && onClose()}>
@@ -108,6 +115,20 @@ export default function ClubDetailsModal({ club, announcements, pins, onClose })
         </header>
 
         <div className="grid gap-6 p-4 sm:p-6">
+          <section aria-labelledby={`club-${club.id}-about`} className="relative overflow-hidden rounded-3xl border border-sky-300/35 bg-gradient-to-br from-sky-500/10 via-card to-cyan-300/10 p-5 dark:border-sky-300/15 dark:from-blue-950/35 dark:to-cyan-950/20">
+            <div aria-hidden className="pointer-events-none absolute -right-10 -top-14 size-40 rotate-12 rounded-[2rem] border border-white/40 bg-gradient-to-br from-sky-200/20 to-cyan-100/5" />
+            <div className="relative">
+              <p className="text-[11px] font-bold uppercase tracking-[0.17em] text-accent">About the club</p>
+              <h3 id={`club-${club.id}-about`} className="mt-2 max-w-2xl text-xl font-extrabold leading-snug text-ink">{profile.summary}</h3>
+              <p className="mt-3 max-w-3xl text-sm leading-relaxed text-mute">{profile.description || "The official advisor document confirms this club, but no dedicated public NITT profile was found during the December 2026 website review. No purpose or activities have been inferred."}</p>
+              {profile.tags.length > 0 && <div className="mt-4 flex flex-wrap gap-2">{profile.tags.map(tag => <span key={tag} className="rounded-lg border border-sky-300/35 bg-sky-400/10 px-2.5 py-1 text-xs font-semibold text-sky-700 dark:text-sky-300">{tag}</span>)}</div>}
+              <div className="mt-4 flex flex-wrap gap-2">
+                {profile.links.map(link => <a key={`${link.label}-${link.url}`} href={link.url} target="_blank" rel="noopener noreferrer" className="rounded-xl border border-sky-300/35 bg-solid/80 px-3.5 py-2 text-sm font-bold text-accent shadow-sm transition hover:border-accent hover:bg-soft">{link.label} <span aria-hidden>↗</span></a>)}
+              </div>
+              <p className="mt-4 rounded-xl border border-sky-300/25 bg-sky-400/[0.06] px-3 py-2 text-xs leading-relaxed text-mute">{SOURCE_BADGES[profile.sourceStatus]}. Reviewed {CLUB_PROFILE_REVIEW_DATE}; historical reports are identified so they are not mistaken for current events.</p>
+            </div>
+          </section>
+
           <section aria-labelledby={`club-${club.id}-advisors`} className="rounded-2xl border border-line bg-card p-4 sm:p-5">
             <h3 id={`club-${club.id}-advisors`} className="text-lg font-bold text-ink">Faculty advisors ({club.advisors.length})</h3>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -122,10 +143,11 @@ export default function ClubDetailsModal({ club, announcements, pins, onClose })
                 </address>
               ))}
             </div>
-            <div id={`club-${club.id}-source`} className="mt-4 rounded-xl border border-amber-400/35 bg-amber-400/10 p-3 text-xs leading-relaxed text-mute">
-              <p><span className="font-bold text-ink">Official source:</span> {CLUB_SOURCE.title}</p>
-              <p>{CLUB_SOURCE.authority} · Notice dated {CLUB_SOURCE.date}</p>
-              <p className="mt-1">These contact details come from the official notice above and have not been checked live. Please verify them with the institute if a contact does not respond.</p>
+            <div id={`club-${club.id}-source`} className="mt-4 rounded-xl border border-sky-400/25 bg-sky-400/[0.07] p-3 text-xs leading-relaxed text-mute">
+              <p><span className="font-bold text-ink">Official advisor source:</span> {CLUB_SOURCE.title}</p>
+              <p>{CLUB_SOURCE.authority} · Notice dated {CLUB_SOURCE.date} · PDF checked {CLUB_SOURCE.checkedOn}</p>
+              <a href={CLUB_SOURCE.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block font-bold text-accent hover:underline">Read the official advisor notice <span aria-hidden>↗</span></a>
+              <p className="mt-2">Contacts may change after this published notice. Please verify with the institute if a contact does not respond.</p>
             </div>
           </section>
 

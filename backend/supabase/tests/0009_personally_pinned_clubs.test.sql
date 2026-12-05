@@ -320,6 +320,26 @@ select t9.eq_json('survivor still reads only the same three private pins after c
   public.get_my_club_pins(),
   '[{"club_id":"coding"},{"club_id":"photography"},{"club_id":"robotics"}]'::jsonb);
 
+-- ================================================================ rerunnable Supabase SQL Editor migration
+-- Reproduce the case where public.club_pins already exists and contains a
+-- student's pins. The schema repair is inside this rollback-only test transaction.
+reset role;
+select t9.eq('fixtures remain before rerunning migration 0009',
+  (select count(*)::text from public.club_pins), '7');
+\ir ../migrations/0009_personally_pinned_clubs.sql
+select t9.eq('rerunning migration 0009 preserves every existing pin row',
+  (select count(*)::text from public.club_pins), '7');
+select t9.as_user('00000000-0000-0000-0000-000000000901');
+select t9.eq_json('rerunning migration 0009 preserves the exact private pin set',
+  public.get_my_club_pins(),
+  '[{"club_id":"coding"},{"club_id":"photography"},{"club_id":"robotics"}]'::jsonb);
+select t9.eq_json('pin toggle still works after an idempotent schema reapply',
+  public.toggle_club_pin('rerun-check'),
+  '{"club_id":"rerun-check","pinned":true}'::jsonb);
+select t9.eq_json('post-rerun toggle preserves the old set while adding only the new own pin',
+  public.get_my_club_pins(),
+  '[{"club_id":"coding"},{"club_id":"photography"},{"club_id":"rerun-check"},{"club_id":"robotics"}]'::jsonb);
+
 reset role;
 select pg_catalog.set_config('request.jwt.claim.sub', '', true);
 do $$ begin raise notice 'ALL PERSONAL CLUB PIN TESTS PASSED'; end $$;

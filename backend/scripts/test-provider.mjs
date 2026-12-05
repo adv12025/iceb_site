@@ -759,6 +759,79 @@ console.log("closed doors");
   ok("email password reset is refused (CR does resets)", (await rejects(() => p.requestPasswordReset({}))).code === CODES.INVALID);
 }
 
+console.log("official club profile enrichment");
+{
+  const dataDir = join(src, "..", "..", "data");
+  const profileCode = readFileSync(join(dataDir, "club-profiles.js"), "utf8");
+  writeFileSync(join(tmp, "club-profiles.js"), profileCode);
+  const { CLUB_PROFILE_REVIEW_DATE, CLUB_PROFILES } = await import(pathToFileURL(join(tmp, "club-profiles.js")).href);
+  const ids = CLUBS.map(club => club.id);
+  const profileIds = Object.keys(CLUB_PROFILES);
+  const declaredProfileIds = Array.from(
+    profileCode.matchAll(/^ {2}(?:"([^"]+)"|([a-z][a-z0-9-]*)): \{$/gm),
+    match => match[1] ?? match[2],
+  );
+  const entries = Object.entries(CLUB_PROFILES);
+  const withStatus = status => entries.filter(([, profile]) => profile.sourceStatus === status).map(([id]) => id);
+  const nullDescriptionIds = entries.filter(([, profile]) => profile.description === null).map(([id]) => id).sort();
+  const advisorPdf = "https://www.nitt.edu/home/students/clubsnassocs/Faculty_Advisors_Clubs_2025-27.pdf";
+  const hasLink = (id, url) => CLUB_PROFILES[id].links.some(link => link.url === url);
+  const serialized = JSON.stringify(CLUB_PROFILES);
+  const advisorText = readFileSync(join(src, "..", "..", "..", "media", "club-research", "sources", "Faculty_Advisors_Clubs_2025-27.txt"), "utf8");
+  const deltaSourceLine = advisorText.split(/\r?\n/).find(line => line.includes("Delta force"));
+  const apekshaaSourceLine = advisorText.split(/\r?\n/).find(line => line.includes("Apekshaa"));
+
+  ok("all 35 profile entries are unique actual JS keys for exactly the canonical club ids",
+    declaredProfileIds.length === 35 && new Set(declaredProfileIds).size === 35
+      && profileIds.length === 35 && ids.every(id => Object.hasOwn(CLUB_PROFILES, id))
+      && profileIds.every(id => ids.includes(id)));
+  ok("every profile has the public content shape, a nonempty summary and grounded string tags",
+    entries.every(([, profile]) => Object.keys(profile).sort().join(",") === "description,links,sourceStatus,summary,tags"
+      && typeof profile.summary === "string" && profile.summary.trim().length > 0
+      && (profile.description === null || (typeof profile.description === "string" && profile.description.trim().length > 0))
+      && Array.isArray(profile.tags) && profile.tags.every(tag => typeof tag === "string" && tag.trim() === tag && tag.length > 0)
+      && new Set(profile.tags).size === profile.tags.length
+      && (profile.sourceStatus === "listing" ? profile.tags.length === 0 : profile.tags.length >= 3 && profile.tags.length <= 5)));
+  ok("source statuses are allowed with one EVER history profile, 31 current profiles and three listings",
+    entries.every(([, profile]) => ["profile", "history", "listing"].includes(profile.sourceStatus))
+      && JSON.stringify(withStatus("history")) === JSON.stringify(["ever"])
+      && withStatus("profile").length === 31
+      && JSON.stringify(withStatus("listing").sort()) === JSON.stringify(["enrich", "leap", "surge-nitt"]));
+  ok("descriptions are null for exactly Enrich, Leap and Surge NITT and nowhere else",
+    JSON.stringify(nullDescriptionIds) === JSON.stringify(["enrich", "leap", "surge-nitt"])
+      && ["enrich", "leap", "surge-nitt"].every(id => CLUB_PROFILES[id].summary === "An officially listed social club at NITT."));
+  ok("every club has nonempty, labelled HTTPS links and listing-only clubs link only the advisor PDF",
+    entries.every(([, profile]) => Array.isArray(profile.links) && profile.links.length > 0
+      && profile.links.every(link => Object.keys(link).sort().join(",") === "label,url"
+        && typeof link.label === "string" && link.label.trim() === link.label && link.label.length > 0
+        && typeof link.url === "string" && link.url.startsWith("https://")))
+      && ["enrich", "leap", "surge-nitt"].every(id => CLUB_PROFILES[id].links.length === 1
+        && CLUB_PROFILES[id].links[0].url === advisorPdf));
+  ok("representative clubs retain their exact primary NITT source identities",
+    hasLink("delta-force", "https://www.nitt.edu/home/students/clubsnassocs/techclubs/delta/")
+      && hasLink("research-scholars-forum", "https://www.nitt.edu/home/students/clubsnassocs/techclubs/rsc/")
+      && hasLink("pixel-bug", "https://www.nitt.edu/home/students/clubsnassocs/culturalsocieties/cultclub/media/")
+      && hasLink("feeds", "https://www.nitt.edu/home/students/clubsnassocs/publications/feeds/"));
+  ok("EVER links both dated council reports and Omega explicitly labels its secondary club source",
+    hasLink("ever", "https://www.nitt.edu/home/students/clubsnassocs/techclubs/Technical%20Term%20Report%202022-2023.pdf")
+      && hasLink("ever", "https://www.nitt.edu/home/students/clubsnassocs/techclubs/Term%20Report%202023-2024_compressed.pdf")
+      && hasLink("omega-science-and-spirituality", "https://www.nitt.edu/home/students/clubsnassocs/social/lifestyle/")
+      && CLUB_PROFILES["omega-science-and-spirituality"].links.some(link => link.url === "https://ossweb.wordpress.com/about/"
+        && /secondary/i.test(link.label)));
+  ok("profile links exclude the banned Feeds domain and insecure HTTP URLs",
+    !serialized.toLowerCase().includes("feedsnitt.com") && !/\bhttp:\/\//i.test(serialized));
+  ok("profile data contains no private account fields, email addresses or phone numbers",
+    !/\"?(?:email|password|access_token|refresh_token|user_id|roll_no|rollNo|userId)\"?\s*:/i.test(serialized)
+      && !/@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/.test(serialized) && !/\b\d{10}\b/.test(serialized));
+  ok("advisor source metadata names the canonical PDF and official review date",
+    CLUB_SOURCE.url === advisorPdf && CLUB_SOURCE.checkedOn === "5 December 2026"
+      && CLUB_PROFILE_REVIEW_DATE === "5 December 2026");
+  ok("Delta Force phone matches the extracted authoritative advisor PDF",
+    deltaSourceLine?.includes("9940839665") && clubById("delta-force").advisors[0].phone === "9940839665");
+  ok("Apekshaa advisor punctuation matches the extracted authoritative advisor PDF",
+    apekshaaSourceLine?.includes("Dr. Josephine.R.L") && clubById("apekshaa").advisors[0].name === "Dr. Josephine.R.L");
+}
+
 rmSync(tmp, { recursive: true, force: true });
 console.log(`\n${fail ? "PROVIDER TESTS FAILED" : "PROVIDER TESTS PASSED"}  (${pass} passed, ${fail} failed)`);
 process.exit(fail ? 1 : 0);

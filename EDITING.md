@@ -12,7 +12,8 @@ Use the admin tool (`ice-b-admin-next\Admin.bat`) for announcements, notes, link
 |---|---|
 | Site title, subtitle, footer contact, WhatsApp link, Google Sheet ID | `src/data/site.js` |
 | Built-in announcements (optional `clubId` links an item to exactly one club) | `src/data/announcements.js` |
-| Official club names/categories/advisor contacts and notice metadata (do not invent descriptions/events) | `src/data/clubs.js` |
+| Official club names/categories/advisor contacts and notice metadata | `src/data/clubs.js` |
+| Official short profiles, focus areas and safe NITT / officially linked sources for each club; three unprofiled clubs stay explicitly unconfirmed | `src/data/club-profiles.js` |
 | Subjects and notes slots per semester | `src/data/notes.js` |
 | Optional CT1/CT2 + unit mapping for existing note IDs | `src/data/note-groups.js` |
 | Quick links (portals etc.) | `src/data/links.js` |
@@ -28,8 +29,8 @@ Use the admin tool (`ice-b-admin-next\Admin.bat`) for announcements, notes, link
 | Menu links + section icons | `nav.jsx` |
 | Big title + search box | `Hero.jsx` |
 | Dedicated top-right Clubs & Sports announcement panel + directory CTA | `ClubSportsPanel.jsx` |
-| Public `/clubs/` search/filter/directory, advisor details and exact club-only feeds | `clubs/ClubDirectory.jsx`, `clubs/ClubDetailsModal.jsx` |
-| Signed-in pin buttons | `clubs/ClubPinButton.jsx`, `lib/useClubPins.js` |
+| Public **Club Space** at `/clubs/`: separate favourites shelf, official profile links, advisor details and club-only feeds | `clubs/ClubDirectory.jsx`, `clubs/ClubDetailsModal.jsx`, `clubs/ClubVisuals.jsx` |
+| **Your favourites** shelf (not a filter), database/browser pin actions and account-safe loading | `clubs/FavouritesShelf.jsx`, `clubs/ClubPinButton.jsx`, `lib/useClubPins.js` |
 | Footer | `Footer.jsx` |
 | Background glow | `Background.jsx` |
 | Announcement cards | `Announcements.jsx` |

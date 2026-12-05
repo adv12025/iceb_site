@@ -118,6 +118,8 @@ ALL groups required stages by course and sums raw CT1 + CT2 marks only within th
 
 `get_my_club_pins()` returns only the active caller's canonical `[{ club_id }]` entries, while `toggle_club_pin(p_club_id)` returns `{ club_id, pinned }`. The RPCs derive ownership from `auth.uid()` and validate active profiles before every read or write. RLS permits no direct authenticated table writes, and there is deliberately no admin aggregate, popularity count or leaderboard. The public club/advisor directory remains static in `src/data/clubs.js`; this table stores personal pins only, not announcements or contact data.
 
+The migration is **safe to rerun** after a `42P07 relation already exists` error. It skips creating an existing table, replaces only its own select policy and function definitions, and preserves saved pins; never drop the existing table to clear that error. The database tests explicitly rerun the migration with existing pin rows.
+
 ### How "username = roll number" works
 Supabase Auth wants an email. Each student's account email is **`<roll number in lowercase>@iceb.local`** (not a real mailbox, never
 emailed). The website turns the roll number they type into that address behind the scenes. Their real roll number is stored in `profiles.roll_no`.

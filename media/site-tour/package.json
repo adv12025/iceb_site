@@ -1,0 +1,14 @@
+{
+  "name": "ice-b-hub-site-tour",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "video": "node scripts/create-tour.mjs",
+    "capture": "node scripts/capture.mjs",
+    "compose": "node scripts/compose.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.65.2"
+  }
+}
