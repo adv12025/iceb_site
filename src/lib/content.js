@@ -73,6 +73,7 @@ export async function loadSheet(base) {
       date: isoDate(r.date), tag: (r.tag || "academic").toLowerCase(), pinned: /^(true|yes|1|y)$/i.test(r.pinned), title: r.title, body: r.body, link: r.link,
       ...(r.linklabel ? { linkLabel: r.linklabel } : {}),
       ...(r.contacts ? { contacts: r.contacts } : {}),
+      ...(r.achievements ? { achievements: r.achievements } : {}),
       ...(r.clubid || r.club_id ? { clubId: r.clubid || r.club_id } : {}),
       ...(r.eventdate ? { eventDate: isoDate(r.eventdate) } : {}),
       ...(r.eventtime ? { eventTime: r.eventtime } : {}),

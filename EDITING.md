@@ -11,7 +11,7 @@ Use the admin tool (`ice-b-admin-next\Admin.bat`) for announcements, notes, link
 | What | File |
 |---|---|
 | Site title, subtitle, footer contact, WhatsApp link, Google Sheet ID | `src/data/site.js` |
-| Built-in announcements (optional `clubId` links an item to exactly one club) | `src/data/announcements.js` |
+| Built-in announcements, shared announcement types/campus groups, optional `clubId` and public `achievements` | `src/data/announcements.js` |
 | Official club names/categories/advisor contacts and notice metadata | `src/data/clubs.js` |
 | Official short profiles, focus areas and safe NITT / officially linked sources for each club; three unprofiled clubs stay explicitly unconfirmed | `src/data/club-profiles.js` |
 | Subjects and notes slots per semester | `src/data/notes.js` |
@@ -28,7 +28,7 @@ Use the admin tool (`ice-b-admin-next\Admin.bat`) for announcements, notes, link
 | Top bar (logo, menu, dark mode button) | `Header.jsx` |
 | Menu links + section icons | `nav.jsx` |
 | Big title + search box | `Hero.jsx` |
-| Dedicated top-right Clubs & Sports announcement panel + directory CTA | `ClubSportsPanel.jsx` |
+| Five compact Campus Life tap blocks (Clubs, Sports, Fests, Cultural events, Hackathon) sharing one scrollable detail pane; each post keeps its own Achievements block + Club Space CTA | `ClubSportsPanel.jsx` |
 | Public **Club Space** at `/clubs/`: separate favourites shelf, official profile links, advisor details and club-only feeds | `clubs/ClubDirectory.jsx`, `clubs/ClubDetailsModal.jsx`, `clubs/ClubVisuals.jsx` |
 | **Your favourites** shelf (not a filter), database/browser pin actions and account-safe loading | `clubs/FavouritesShelf.jsx`, `clubs/ClubPinButton.jsx`, `lib/useClubPins.js` |
 | Footer | `Footer.jsx` |
@@ -110,6 +110,6 @@ Subject dropdown > one dropdown per kind (Slides, Notes, PYQs...) > files. Slide
 To add a new kind (e.g. "tutorial"): add one line to `KINDS` in `notes/kinds.js`. Unknown kinds still show up under their own name.
 
 ## Other
-- `lib/content.js`: merges built-in data + admin content (+ optional Google Sheet). Club feeds match `announcement.clubId === club.id` exactly; an announcement tagged only `clubs` remains general. Sheets may supply `clubId`, `eventDate`, `eventTime`, `venue`, `contacts` and `linkLabel` columns without creating a new announcements database.
+- `lib/content.js`: merges built-in data + admin content (+ optional Google Sheet). Club feeds match `announcement.clubId === club.id` exactly; an announcement tagged only `clubs` remains general. Sheets may supply `clubId`, `achievements`, `eventDate`, `eventTime`, `venue`, `contacts` and `linkLabel` columns without creating a new announcements database.
 - `app/globals.css`: colours and theme. `app/layout.jsx`: page title / fonts.
 - Colours and spacing are Tailwind classes written directly in each component.

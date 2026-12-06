@@ -832,6 +832,41 @@ console.log("official club profile enrichment");
     apekshaaSourceLine?.includes("Dr. Josephine.R.L") && clubById("apekshaa").advisors[0].name === "Dr. Josephine.R.L");
 }
 
+console.log("campus-life categories and achievements");
+{
+  const dataDir = join(src, "..", "..", "data");
+  writeFileSync(join(tmp, "announcements.js"), readFileSync(join(dataDir, "announcements.js"), "utf8"));
+  const { ANNOUNCEMENT_TAGS, CAMPUS_GROUPS } = await import(pathToFileURL(join(tmp, "announcements.js")).href);
+  const groupIds = CAMPUS_GROUPS.map(group => group.tag);
+  const editorIds = ANNOUNCEMENT_TAGS.map(type => type.value);
+  const componentPath = join(src, "..", "..", "components");
+  const boardCode = readFileSync(join(componentPath, "ClubSportsPanel.jsx"), "utf8");
+  const cardCode = readFileSync(join(componentPath, "Announcements.jsx"), "utf8");
+  const sheetCode = readFileSync(join(src, "..", "content.js"), "utf8");
+  const formCode = readFileSync(join(src, "..", "..", "..", "..", "ice-b-admin-next", "src", "components", "admin", "AnnouncementForm.jsx"), "utf8");
+  const routeCode = readFileSync(join(src, "..", "..", "..", "..", "ice-b-admin-next", "src", "app", "api", "announcement", "route.js"), "utf8");
+  const stateCode = readFileSync(join(src, "..", "..", "..", "..", "ice-b-admin-next", "src", "app", "api", "state", "route.js"), "utf8");
+  ok("admin state imports SITE for its Git availability check and exposes all shared categories",
+    stateCode.includes("SITE, fs, path") && stateCode.includes('path.join(SITE, ".git")')
+      && stateCode.includes("announcementTags: d.ANNOUNCEMENT_TAGS"));
+  ok("campus-life has exactly the five independent requested categories",
+    JSON.stringify(groupIds) === JSON.stringify(["clubs", "sports", "fests", "cultural-events", "hackathon"])
+      && CAMPUS_GROUPS.every(group => group.title && group.empty && group.color));
+  ok("old and new announcement types are unique and every campus category is assignable",
+    new Set(editorIds).size === editorIds.length && new Set(groupIds).size === 5
+      && groupIds.every(tag => editorIds.includes(tag))
+      && ["academic", "class", "events", "scholarships"].every(tag => editorIds.includes(tag)));
+  ok("each campus post gets a visible Achievements section with an honest blank fallback",
+    boardCode.includes("CAMPUS_GROUPS.map") && boardCode.includes("a.achievements")
+      && cardCode.includes("CAMPUS_TAGS.has(a.tag)") && cardCode.includes("No achievements posted yet."));
+  ok("the editor offers shared types, stores achievements and imports the canonical categories",
+    formCode.includes("st?.announcementTags") && formCode.includes('name="achievements"')
+      && routeCode.includes("base.ANNOUNCEMENT_TAGS.some") && routeCode.includes("achievements: clean(j.achievements)"));
+  ok("optional spreadsheet achievements remain public text alongside associated clubs and event metadata",
+    sheetCode.includes("r.achievements ? { achievements: r.achievements }")
+      && sheetCode.includes("r.clubid || r.club_id") && sheetCode.includes("eventDate: isoDate(r.eventdate)"));
+}
+
 rmSync(tmp, { recursive: true, force: true });
 console.log(`\n${fail ? "PROVIDER TESTS FAILED" : "PROVIDER TESTS PASSED"}  (${pass} passed, ${fail} failed)`);
 process.exit(fail ? 1 : 0);

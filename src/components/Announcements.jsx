@@ -1,9 +1,12 @@
 "use client";
 import { useState } from "react";
+import { ANNOUNCEMENT_TAGS, CAMPUS_GROUPS } from "@/data/announcements";
 import { Chips, Empty, fmtDate, href, cx } from "./ui";
 
 const TAGS = ["all", "events", "scholarships", "academic", "class"];
-const TAG_COLOR = { clubs: "text-[var(--clubs)]", events: "text-[var(--events)]", scholarships: "text-[var(--scholarships)]", academic: "text-[var(--academic)]", class: "text-[var(--class)]", sports: "text-[var(--sports)]" };
+const TAG_LABELS = Object.fromEntries(ANNOUNCEMENT_TAGS.map(type => [type.value, type.label]));
+const CAMPUS_TAGS = new Set(CAMPUS_GROUPS.map(group => group.tag));
+const TAG_COLOR = { clubs: "text-[var(--clubs)]", events: "text-[var(--events)]", scholarships: "text-[var(--scholarships)]", academic: "text-[var(--academic)]", class: "text-[var(--class)]", sports: "text-[var(--sports)]", fests: "text-violet-600 dark:text-violet-300", "cultural-events": "text-rose-600 dark:text-rose-300", hackathon: "text-amber-600 dark:text-amber-300" };
 
 /* One contact per line; phone numbers and emails become tap-to-call / tap-to-mail links. */
 function Contact({ line }) {
@@ -27,7 +30,7 @@ export function AnnouncementCard({ a, compact = false }) {
       <div className="relative flex h-full flex-col">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2 text-xs text-mute">
-            <span className={cx("rounded-full border border-line bg-solid/50 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider", TAG_COLOR[a.tag] || "text-accent")}>{a.tag}</span>
+            <span className={cx("rounded-full border border-line bg-solid/50 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider", TAG_COLOR[a.tag] || "text-accent")}>{TAG_LABELS[a.tag] || a.tag}</span>
             <span className="font-medium">{fmtDate(a.date)}</span>
           </div>
           {a.pinned && (
@@ -45,6 +48,12 @@ export function AnnouncementCard({ a, compact = false }) {
             {(a.eventDate || a.eventTime) && <span className="rounded-lg border border-line bg-solid/45 px-2.5 py-1.5">📅 {[a.eventDate && fmtDate(a.eventDate), a.eventTime].filter(Boolean).join(" · ")}</span>}
             {a.venue && <span className="rounded-lg border border-line bg-solid/45 px-2.5 py-1.5">📍 {a.venue}</span>}
           </div>
+        )}
+        {CAMPUS_TAGS.has(a.tag) && (
+          <section aria-label={`Achievements for ${a.title}`} className="mt-3 rounded-xl border border-amber-300/35 bg-gradient-to-br from-amber-400/10 to-cyan-300/5 px-3 py-2.5">
+            <h4 className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-300"><span aria-hidden>🏆</span> Achievements</h4>
+            <p className="mt-1.5 whitespace-pre-line text-xs leading-relaxed text-ink">{String(a.achievements || "").trim() || "No achievements posted yet."}</p>
+          </section>
         )}
         {a.contacts && (
           <ul className="mt-3 grid gap-1 rounded-xl border border-line bg-solid/40 px-3 py-2.5 text-xs">
@@ -66,9 +75,9 @@ export function AnnouncementCard({ a, compact = false }) {
 export default function Announcements({ items, q }) {
   const [tag, setTag] = useState("all");
   const list = [...items]
-    .filter(a => a.tag !== "clubs" && a.tag !== "sports")
+    .filter(a => !CAMPUS_TAGS.has(a.tag))
     .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.date.localeCompare(a.date))
-    .filter(a => (tag === "all" || a.tag === tag) && `${a.title} ${a.body} ${a.tag} ${a.contacts || ""} ${a.venue || ""}`.toLowerCase().includes(q));
+    .filter(a => (tag === "all" || a.tag === tag) && `${a.title} ${a.body} ${a.tag} ${a.contacts || ""} ${a.venue || ""} ${a.achievements || ""}`.toLowerCase().includes(q));
   return (
     <>
       <div className="mb-5 flex flex-wrap items-center gap-3 rounded-2xl border border-white/70 bg-card/65 p-3 shadow-sm backdrop-blur-xl dark:border-sky-200/15">
