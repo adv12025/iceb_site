@@ -81,8 +81,8 @@ export default function ArchivePage() {
   const totalFiles = blocks.reduce((n, b) => n + b.items.filter(i => i.url).length, 0);
 
   const statusBadge = s => s === "retired"
-    ? "bg-rose-500/10 text-rose-400 border border-rose-500/30"
-    : "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30";
+    ? "border-slate-300 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+    : "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900 dark:bg-blue-950/50 dark:text-blue-300";
 
   const statusLabel = s => s === "retired" ? "Retired" : "Archived";
 
@@ -92,52 +92,52 @@ export default function ArchivePage() {
   };
 
   return (
-    <div className="min-h-screen bg-solid p-2 sm:p-4">
+    <div className="min-h-screen bg-solid px-3 pb-8 pt-2 sm:px-4 sm:pt-4">
       <Header active="archive" onOpenTracker={() => {}} />
 
       <div className="pt-20"></div>
-      <div className="max-w-[1080px] mx-auto mb-6">
-        <div className="rounded-3xl border border-line bg-card p-6 sm:p-8 shadow-card backdrop-blur">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="mx-auto mb-5 max-w-[1080px] px-1 sm:px-0">
+        <div className="border-b border-line pb-5 sm:pb-6">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h1 className="text-3xl font-extrabold text-ink">Archive</h1>
-              <p className="text-mute text-sm mt-1">
+              <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">Archive</h1>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-mute">
                 Old papers, announcements, notices, slides and retired data — segregated by year and type.
               </p>
             </div>
-            <div className="flex items-center gap-2 text-sm text-mute">
+            <div className="flex shrink-0 items-center gap-2 text-sm text-mute">
               <span>{totalItems} item{totalItems === 1 ? "" : "s"} · {totalFiles} file{totalFiles === 1 ? "" : "s"} available</span>
             </div>
           </div>
         </div>
       </div>
 
-      <div className="max-w-[1080px] mx-auto mb-4 grid gap-3">
+      <div className="mx-auto mb-5 grid max-w-[1080px] gap-3">
         <Chips items={years} value={yr} onPick={setYr} />
         <Chips items={types} value={type} onPick={setType} />
       </div>
 
-      <div className="max-w-[1080px] mx-auto">
+      <div className="mx-auto max-w-[1080px]">
         {blocks.length === 0 ? (
           <Empty>No archive items match your filters.</Empty>
         ) : (
           <div className="grid gap-4">
             {blocks.map((block, bi) => (
-              <section key={bi} className="rounded-2xl border border-line bg-card shadow-card backdrop-blur overflow-hidden">
-                <div className="border-b border-line bg-soft p-4 flex items-center justify-between">
+              <section key={bi} className="overflow-hidden rounded-lg border border-line bg-card">
+                <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
                   <div>
-                    <h2 className="font-bold text-ink">{block.year}</h2>
-                    <p className="text-xs text-mute">{block.semester || ""}</p>
+                    <h2 className="text-base font-semibold text-ink">{block.year}</h2>
+                    <p className="mt-0.5 text-xs text-mute">{block.semester || ""}</p>
                   </div>
-                  <span className="text-xs font-semibold text-accent">{block.items.length} item{block.items.length === 1 ? "" : "s"}</span>
+                  <span className="shrink-0 text-xs font-medium text-mute">{block.items.length} item{block.items.length === 1 ? "" : "s"}</span>
                 </div>
 
                 {groupByType(block.items).map((group, gi) => (
-                  <div key={gi} className="border-b border-line/50 last:border-0 p-4">
-                    <div className="flex items-center gap-2 mb-2">
+                  <div key={gi} className="border-b border-line/70 p-4 last:border-0">
+                    <div className="mb-3 flex flex-wrap items-center gap-2">
                       <span className="text-lg">{group.icon}</span>
-                      <span className="font-semibold text-ink">{group.label}</span>
-                      <span className="ml-auto text-xs {statusBadge(group.items[0].status)} px-2 py-0.5 rounded-full uppercase">
+                      <span className="text-sm font-semibold text-ink">{group.label}</span>
+                      <span className={`ml-auto rounded-md border px-2 py-1 text-[10px] font-semibold uppercase tracking-wide ${statusBadge(group.items[0].status)}`}>
                         {statusLabel(group.items[0].status)}
                       </span>
                     </div>
@@ -148,16 +148,16 @@ export default function ArchivePage() {
                           href={href(item.url)}
                           target="_blank"
                           rel="noopener"
-                          className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 transition ${
+                          className={`group flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 rounded-md border px-3 py-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 sm:flex-nowrap ${
                             item.url
-                              ? "border-line bg-card hover:border-accent"
-                              : "border-dashed border-line/50 bg-soft pointer-events-none opacity-50"
+                              ? "border-line bg-transparent hover:border-accent/60 hover:bg-soft/40"
+                              : "pointer-events-none border-dashed border-line/70 bg-transparent opacity-60"
                           }`}>
-                          <span className="text-lg">{typeIcon(item.type)}</span>
-                          <span className="flex-1 truncate text-sm text-ink" title={item.title}>{item.title}</span>
-                          <span className="text-xs text-mute">{item.exam || ""}</span>
-                          <span className="text-xs text-mute">{item.date}</span>
-                          <span className="text-sm text-mute">{item.url ? "↗" : "soon"}</span>
+                          <span className="shrink-0 text-lg">{typeIcon(item.type)}</span>
+                          <span className="min-w-0 flex-1 basis-[calc(100%_-_2.75rem)] truncate text-sm text-ink sm:basis-auto" title={item.title}>{item.title}</span>
+                          <span className="shrink-0 text-xs text-mute">{item.exam || ""}</span>
+                          <span className="shrink-0 text-xs text-mute">{item.date}</span>
+                          <span className="ml-auto shrink-0 text-sm text-mute sm:ml-0">{item.url ? "↗" : "soon"}</span>
                         </a>
                       ))}
                     </div>

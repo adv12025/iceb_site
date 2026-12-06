@@ -28,7 +28,7 @@ Use the admin tool (`ice-b-admin-next\Admin.bat`) for announcements, notes, link
 | Top bar (logo, menu, dark mode button) | `Header.jsx` |
 | Menu links + section icons | `nav.jsx` |
 | Big title + search box | `Hero.jsx` |
-| Five compact Campus Life tap blocks (Clubs, Sports, Fests, Cultural events, Hackathon) sharing one scrollable detail pane; each post keeps its own Achievements block + Club Space CTA | `ClubSportsPanel.jsx` |
+| Minimal Campus Life text tabs (Clubs, Sports, Fests, Cultural events, Hackathon) sharing one scrollable, border-separated feed; per-post Achievements + Club Space text link | `ClubSportsPanel.jsx` |
 | Public **Club Space** at `/clubs/`: separate favourites shelf, official profile links, advisor details and club-only feeds | `clubs/ClubDirectory.jsx`, `clubs/ClubDetailsModal.jsx`, `clubs/ClubVisuals.jsx` |
 | **Your favourites** shelf (not a filter), database/browser pin actions and account-safe loading | `clubs/FavouritesShelf.jsx`, `clubs/ClubPinButton.jsx`, `lib/useClubPins.js` |
 | Footer | `Footer.jsx` |
@@ -111,5 +111,7 @@ To add a new kind (e.g. "tutorial"): add one line to `KINDS` in `notes/kinds.js`
 
 ## Other
 - `lib/content.js`: merges built-in data + admin content (+ optional Google Sheet). Club feeds match `announcement.clubId === club.id` exactly; an announcement tagged only `clubs` remains general. Sheets may supply `clubId`, `achievements`, `eventDate`, `eventTime`, `venue`, `contacts` and `linkLabel` columns without creating a new announcements database.
-- `app/globals.css`: colours and theme. `app/layout.jsx`: page title / fonts.
-- Colours and spacing are Tailwind classes written directly in each component.
+- `app/globals.css`: shared palette and theme. `app/layout.jsx`: page title / fonts.
+- **Visual direction:** neutral white/off-white surfaces and charcoal text with one restrained blue accent in light mode; black surfaces with bluish text/accents in dark mode. `Background.jsx` retains only a subtle blue ice-cube motif, not animated wallpapers or full-screen glows. Prefer thin borders, modest headlines, small/static controls and quiet shadows over nested glass panels, rainbow gradients, oversized icons and hover lift.
+- Useful status colours (attendance warnings, errors, grades, pending updates) remain meaningful and accessible, distinct from decorative category colours. Do not flatten the meaning of these states for aesthetics.
+- Colours and spacing are Tailwind classes written directly in each component. Keep the theme quiet across public pages, Clubs, notes/archive, schedule/results, and account dialogs—not just the Campus Life component.

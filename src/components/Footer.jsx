@@ -4,9 +4,9 @@ import { SITE } from "@/data/site";
 export default function Footer() {
   if (!SITE.contact && !SITE.whatsapp) return null;
   return (
-    <footer className="mx-auto flex max-w-[1080px] items-center justify-between px-5 py-10 text-sm text-mute">
+    <footer className="mx-auto flex max-w-[1080px] items-center justify-between gap-4 border-t border-line px-5 py-8 text-sm text-mute">
       <span>{SITE.contact}</span>
-      {SITE.whatsapp && <a className="font-semibold text-accent" href={SITE.whatsapp} target="_blank" rel="noopener">Join class group ↗</a>}
+      {SITE.whatsapp && <a className="font-medium text-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" href={SITE.whatsapp} target="_blank" rel="noopener">Join class group ↗</a>}
     </footer>
   );
 }

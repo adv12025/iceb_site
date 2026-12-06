@@ -27,20 +27,20 @@ export default function AuthModal() {
 
   if (!mode) return null;
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/55 p-4 backdrop-blur-sm"
+    <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-slate-950/45 p-4"
       onMouseDown={e => e.target === e.currentTarget && !forced && closeAuth()}>
-      <div role="dialog" aria-modal="true" aria-label={TITLES[mode]} className="my-auto w-full max-w-md rounded-3xl border border-line bg-solid p-6 shadow-card">
+      <div role="dialog" aria-modal="true" aria-label={TITLES[mode]} className="my-auto w-full max-w-md rounded-2xl border border-line bg-solid p-5 shadow-sm sm:p-6">
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-2xl font-extrabold">{TITLES[mode]}</h2>
-            <p className="text-sm text-mute">{forced ? `Hi ${user.name.split(" ")[0]}!` : "ICE B Hub"}</p>
+            <h2 className="text-xl font-semibold text-ink">{TITLES[mode]}</h2>
+            <p className="mt-1 text-sm text-mute">{forced ? `Hi ${user.name.split(" ")[0]}!` : "ICE B Hub"}</p>
           </div>
-          {!forced && <button onClick={closeAuth} aria-label="Close" className="grid size-8 place-items-center rounded-full border border-line hover:border-accent">✕</button>}
+          {!forced && <button onClick={closeAuth} aria-label="Close" className="grid size-8 place-items-center rounded-lg border border-line transition hover:bg-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">✕</button>}
         </div>
 
         {AUTH.demoMode && (
-          <p className="mb-4 rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-xs">
-            <b className="text-amber-500">Demo.</b> Accounts are saved only in this browser, not on a server.
+          <p className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/[0.06] px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
+            <b className="text-amber-700 dark:text-amber-300">Demo.</b> Accounts are saved only in this browser, not on a server.
             {AUTH.demoSeed && mode === "login" && <> Try roll no. <b>DEMO0001</b> with password <b>Welcome-7421</b>.</>}
           </p>
         )}

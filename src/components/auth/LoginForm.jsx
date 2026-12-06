@@ -16,7 +16,7 @@ export default function LoginForm({ onDone, switchTo }) {
   });
   return (
     <form onSubmit={f.onSubmit} noValidate className="grid gap-3.5">
-      {f.formError && <p role="alert" className="rounded-xl bg-rose-500/10 px-3 py-2 text-sm text-rose-400">{f.formError}</p>}
+      {f.formError && <p role="alert" className="rounded-lg border border-rose-500/30 bg-rose-500/[0.06] px-3 py-2 text-sm text-rose-700 dark:text-rose-300">{f.formError}</p>}
       <Field label="Roll number" autoComplete="username" autoCapitalize="characters" spellCheck={false} autoFocus
         value={f.values.rollNo} onChange={f.set("rollNo")} error={f.errors.rollNo} />
       <Field label="Password" type="password" autoComplete="current-password" value={f.values.password} onChange={f.set("password")} error={f.errors.password}

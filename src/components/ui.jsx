@@ -25,9 +25,9 @@ export function Chips({ items, value, onPick, label }) {
   return (
     <div className="flex flex-wrap gap-2">
       {items.map(i => (
-        <button key={i} onClick={() => onPick(i)}
-          className={cx("rounded-full border px-3.5 py-1.5 text-sm font-semibold capitalize transition",
-            value === i ? "border-transparent bg-gradient-to-br from-sky-600 via-blue-500 to-blue-700 text-white shadow-[0_6px_22px_-8px_rgba(37,99,235,.45)] dark:from-blue-950 dark:via-blue-800 dark:to-sky-600 dark:shadow-[0_6px_22px_-8px_rgba(56,189,248,.4)]" : "border-line bg-card text-ink hover:border-accent")}>
+        <button key={i} onClick={() => onPick(i)} aria-pressed={value === i}
+          className={cx("rounded-md border px-3 py-1.5 text-sm font-medium capitalize transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+            value === i ? "border-accent/40 bg-soft text-accent" : "border-line bg-solid text-mute hover:border-accent/50 hover:text-ink")}>
           {label && i !== "all" ? label(i).label : i}
         </button>
       ))}
@@ -39,14 +39,14 @@ export function Section({ id, title, icon, children }) {
   return (
     <section id={id} className="mx-auto max-w-[1080px] px-4 py-8 sm:px-5 sm:py-10">
       <div className="mb-5 flex items-center gap-3">
-        <span className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-sky-500/20 to-blue-500/20 text-accent ring-1 ring-cyan-300/20 dark:from-red-800/20 dark:to-red-700/20 dark:ring-red-700/25">
+        <span className="grid size-8 place-items-center rounded-lg border border-line bg-soft text-accent">
           <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{icon}</svg>
         </span>
-        <h2 className="text-2xl font-bold">{title}</h2>
+        <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
       </div>
       {children}
     </section>
   );
 }
 
-export const Empty = ({ children }) => <div className="rounded-2xl border border-dashed border-line p-6 text-center text-mute">{children}</div>;
+export const Empty = ({ children }) => <div className="rounded-xl border border-dashed border-line p-6 text-center text-sm leading-relaxed text-mute">{children}</div>;

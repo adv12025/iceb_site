@@ -2,22 +2,22 @@
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
 :root {
-  --bg: #fcfeff; --card: rgba(255,255,255,.9); --solid: #fff; --ink: #092a42; --mute: #547a93;
-  --line: rgba(2,132,199,.16); --accent: #0369a1; --accent2: #0891b2; --soft: rgba(14,165,233,.085);
-  --ice-grid: rgba(2,132,199,.04);
-  --glow-cool: #4fc3f7; --glow-secondary: #bae6fd;
-  --cube-top: #dff6ff; --cube-left: #a9dff7; --cube-right: #caedfb; --cube-edge: #4fb6de; --cube-shine: #ffffff;
-  --clubs: #7c3aed; --events: #059669; --scholarships: #d97706; --academic: #0284c7; --class: #4f46e5; --sports: #be185d;
-  --shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(7,60,100,.05), 0 16px 42px -18px rgba(2,132,199,.2);
+  --bg: #fcfdff; --card: #ffffff; --solid: #ffffff; --ink: #172231; --mute: #526171;
+  --line: #dbe3eb; --accent: #255f8f; --accent2: #4a7190; --soft: #f0f5fa;
+  --ice-grid: rgba(37,95,143,.025);
+  --glow-cool: #a9c7df; --glow-secondary: #d7e5f0;
+  --cube-top: #e8f1f8; --cube-left: #ccdeeb; --cube-right: #dce8f2; --cube-edge: #6e98b8; --cube-shine: #ffffff;
+  --clubs: #526f8c; --events: #356f6c; --scholarships: #69778a; --academic: #315f85; --class: #5b7188; --sports: #477681;
+  --shadow: 0 1px 2px rgba(15,23,42,.04);
 }
 [data-theme=dark] {
-  --bg: #030304; --card: rgba(12,12,15,.82); --solid: #111114; --ink: #e8f7ff; --mute: #8fb9d6;
-  --line: rgba(56,189,248,.24); --accent: #7dd3fc; --accent2: #22d3ee; --soft: rgba(56,189,248,.14);
-  --ice-grid: rgba(225,29,72,.045);
-  --glow-cool: #38bdf8; --glow-secondary: #0e7490;
-  --cube-top: #cceeff; --cube-left: #87d5f8; --cube-right: #b2e5fc; --cube-edge: #67d3fa; --cube-shine: #e7f7ff;
-  --clubs: #a78bfa; --events: #34d399; --scholarships: #fbbf24; --academic: #38bdf8; --class: #7dd3fc; --sports: #22d3ee;
-  --shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 2px 4px rgba(0,0,0,.65), 0 18px 50px -16px rgba(159,18,57,.24);
+  --bg: #05070a; --card: #0b0e13; --solid: #0d1117; --ink: #e6edf5; --mute: #9aaabd;
+  --line: #29333f; --accent: #8bb9e6; --accent2: #8aa3bd; --soft: #111a24;
+  --ice-grid: rgba(125,180,230,.025);
+  --glow-cool: #1d344b; --glow-secondary: #14283c;
+  --cube-top: #24384c; --cube-left: #172b40; --cube-right: #1d3349; --cube-edge: #6b9dcc; --cube-shine: #b8d4ee;
+  --clubs: #9aafc5; --events: #80b3ad; --scholarships: #a2adbc; --academic: #8fb5d8; --class: #a0b3c8; --sports: #8bb4bd;
+  --shadow: 0 1px 2px rgba(0,0,0,.35);
 }
 
 @theme inline {

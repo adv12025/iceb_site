@@ -1,16 +1,16 @@
 import { nextEvents, fmtDay } from "@/lib/attendance";
 import { cx } from "../ui";
 
-const DOT = { ccm: "bg-sky-400", assess: "bg-amber-500", admin: "bg-rose-400", fest: "bg-fuchsia-400", open: "bg-emerald-400" };
+const DOT = { ccm: "bg-blue-500", assess: "bg-amber-500", admin: "bg-rose-500", fest: "bg-blue-400", open: "bg-emerald-500" };
 const when = d => (d === 0 ? "today" : d === 1 ? "tomorrow" : `in ${d} days`);
 
 /* Next few things on the academic calendar */
 export default function KeyDates({ now }) {
   const list = nextEvents(now, 7);
   return (
-    <div className="h-full rounded-2xl border border-line bg-card p-4 shadow-card sm:p-5">
+    <div className="h-full rounded-xl border border-line bg-card p-4 sm:p-5">
       <div className="mb-4">
-        <h3 className="text-lg font-bold text-ink">Coming up</h3>
+        <h3 className="text-lg font-semibold text-ink">Coming up</h3>
         <p className="mt-1 text-sm text-mute">Important dates on your academic calendar.</p>
       </div>
       <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-solid">

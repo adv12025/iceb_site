@@ -26,17 +26,17 @@ export default function Notes({ notes, q }) {
 
   return (
     <>
-      <div className="mb-4 grid gap-3">
+      <div className="mb-5 grid gap-3">
         <Chips items={sems} value={curSem} onPick={setSem} />
         <Chips items={types} value={type} onPick={setType} label={kindMeta} />
-        <div className="flex items-center gap-3 text-sm text-mute">
-          <span>{files} file{files === 1 ? "" : "s"} in {blocks.length} subject{blocks.length === 1 ? "" : "s"}</span>
-          <button onClick={() => setBulk(b => ({ open: true, n: b.n + 1 }))} className="font-semibold text-accent hover:underline">Expand all</button>
-          <button onClick={() => setBulk(b => ({ open: false, n: b.n + 1 }))} className="font-semibold text-accent hover:underline">Collapse all</button>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-mute">
+          <span className="mr-1">{files} file{files === 1 ? "" : "s"} in {blocks.length} subject{blocks.length === 1 ? "" : "s"}</span>
+          <button onClick={() => setBulk(b => ({ open: true, n: b.n + 1 }))} className="min-h-10 rounded-md px-2 font-medium text-accent underline-offset-4 transition-colors hover:bg-soft hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50">Expand all</button>
+          <button onClick={() => setBulk(b => ({ open: false, n: b.n + 1 }))} className="min-h-10 rounded-md px-2 font-medium text-accent underline-offset-4 transition-colors hover:bg-soft hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50">Collapse all</button>
         </div>
       </div>
       {/* key changes on expand/collapse so every dropdown re-reads its default state */}
-      <div key={bulk.n} className="grid gap-3">
+      <div key={bulk.n} className="grid gap-2">
         {blocks.length
           ? blocks.map(({ sem, s, items }) => (
               <SubjectCard key={sem.semester + s.name} subject={s} semester={sem.semester} items={items} forceOpen={forceOpen} showSemester={searching} />

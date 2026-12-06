@@ -8,14 +8,14 @@ const BASE_MONTHS = ["2026-08", "2026-09", "2026-10", "2026-11", "2026-12"];
 const HEAD = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 const KIND = {
-  class: "bg-solid hover:border-accent",
-  assessment: "bg-amber-500/20 text-amber-500",
-  exam: "bg-violet-500/15 text-violet-400",
-  holiday: "bg-rose-500/15 text-rose-400",
-  weekend: "opacity-45",
-  outside: "opacity-25",
+  class: "bg-solid hover:border-blue-400",
+  assessment: "border-amber-500/30 bg-amber-500/[0.08] text-amber-700 dark:text-amber-300",
+  exam: "border-slate-400/40 bg-slate-500/[0.08] text-slate-600 dark:text-slate-300",
+  holiday: "border-rose-500/30 bg-rose-500/[0.07] text-rose-700 dark:text-rose-300",
+  weekend: "bg-soft text-mute",
+  outside: "border-dashed bg-transparent text-mute",
 };
-const MOOD = { good: "bg-emerald-500", bad: "bg-rose-500", todo: "bg-amber-500" };
+const MOOD = { good: "bg-emerald-600 dark:bg-emerald-400", bad: "bg-rose-600 dark:bg-rose-400", todo: "bg-amber-500" };
 const monthLabel = key => {
   const date = new Date(key + "-01T00:00:00Z");
   const label = date.toLocaleDateString("en-IN", { timeZone: "UTC", month: "short" });
@@ -40,15 +40,15 @@ export default function CalendarGrid({ selected, setSelected, timetable, changes
   const evDates = new Set(EVENTS.map(e => e.date));
 
   return (
-    <div className="rounded-2xl border border-line bg-card p-4 shadow-card sm:p-5">
+    <div className="rounded-xl border border-line bg-card p-4 sm:p-5">
       <div className="mb-4">
-        <h2 className="text-lg font-bold text-ink">Academic calendar</h2>
+        <h2 className="text-lg font-semibold text-ink">Academic calendar</h2>
         <p className="mt-1 text-sm text-mute">Choose any date to review its classes.</p>
       </div>
       <div className="mb-4 grid grid-cols-5 gap-1 rounded-xl border border-line bg-solid p-1">
         {months.map(([k, label]) => (
           <button key={k} onClick={() => setMonth(k)} aria-pressed={month === k}
-            className={cx("rounded-lg px-2 py-2 text-sm font-semibold transition", month === k ? "bg-gradient-to-br from-sky-600 to-cyan-500 text-white" : "text-mute hover:bg-soft hover:text-ink")}>
+            className={cx("rounded-lg px-2 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500", month === k ? "bg-blue-600 text-white dark:bg-blue-500 dark:text-slate-950" : "text-mute hover:bg-soft hover:text-ink")}>
             {label}
           </button>
         ))}
@@ -63,21 +63,22 @@ export default function CalendarGrid({ selected, setSelected, timetable, changes
           const customHoliday = declared?.action === "cancelled" ? declared : null;
           return (
             <button key={d} onClick={() => setSelected(d)} title={[customHoliday && (customHoliday.note || "Holiday / no classes"), info.holiday, info.note, info.n && "Working day " + info.n].filter(Boolean).join(" · ")}
-              className={cx("relative grid aspect-square place-items-center rounded-xl border border-line text-sm font-semibold transition", customHoliday ? "bg-rose-500/15 text-rose-400" : KIND[info.kind],
-                d === now.date && "ring-2 ring-accent", d === selected && "outline-2 outline-offset-1 outline-accent")}>
+              className={cx("relative grid aspect-square place-items-center rounded-lg border border-line text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500",
+                d === selected ? "border-blue-600 bg-blue-600 text-white outline-2 outline-offset-1 outline-blue-500 dark:border-blue-400 dark:bg-blue-500 dark:text-slate-950" : customHoliday ? "border-rose-500/30 bg-rose-500/[0.07] text-rose-700 dark:text-rose-300" : KIND[info.kind],
+                d === now.date && d !== selected && "border-blue-500")}>
               {+d.slice(8)}
               {mood && <span className={cx("absolute bottom-1 size-1.5 rounded-full", MOOD[mood])} />}
-              {evDates.has(d) && <span className="absolute right-1 top-1 size-1.5 rounded-full bg-violet-400" />}
+              {evDates.has(d) && <span className={cx("absolute right-1 top-1 size-1.5 rounded-full", d === selected ? "bg-white dark:bg-slate-950" : "bg-blue-500")} />}
             </button>
           );
         })}
       </div>
       <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5 text-[11px] text-mute">
-        <span><i className="mr-1 inline-block size-2.5 rounded bg-solid ring-1 ring-line" />class day</span>
+        <span><i className="mr-1 inline-block size-2.5 rounded border border-line bg-solid" />class day</span>
         <span><i className="mr-1 inline-block size-2.5 rounded bg-amber-500/40" />assessment</span>
         <span><i className="mr-1 inline-block size-2.5 rounded bg-rose-500/30" />holiday</span>
-        <span><i className="mr-1 inline-block size-2.5 rounded bg-violet-400/40" />after last class day</span>
-        <span><i className="mr-1 inline-block size-2 rounded-full bg-violet-400" />event</span>
+        <span><i className="mr-1 inline-block size-2.5 rounded bg-slate-400/40" />after last class day</span>
+        <span><i className="mr-1 inline-block size-2 rounded-full bg-blue-500" />event</span>
         <span><i className="mr-1 inline-block size-2 rounded-full bg-emerald-500" />all present</span>
         <span><i className="mr-1 inline-block size-2 rounded-full bg-amber-500" />unmarked</span>
         <span><i className="mr-1 inline-block size-2 rounded-full bg-rose-500" />missed</span>

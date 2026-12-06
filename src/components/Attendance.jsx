@@ -38,11 +38,11 @@ export default function Attendance({ timetable, changes }) {
   if (status === "loading") return <div className="rounded-2xl border border-dashed border-line p-6 text-center text-mute">Checking your login…</div>;
   if (status === "out") {
     return (
-      <div className="mx-auto mt-10 max-w-md rounded-3xl border border-line bg-card p-8 text-center shadow-card">
-        <div className="mb-3 text-4xl">🔒</div>
-        <h3 className="mb-2 text-xl font-bold">Log in to use the Attendance Tracker</h3>
-        <p className="mb-5 text-sm text-mute">Your marks are saved under your own account. Log in with your roll number and the password the CR gave you.</p>
-        <button onClick={() => openAuth("login")} className="rounded-xl bg-gradient-to-br from-sky-600 to-cyan-500 px-6 py-2.5 font-bold text-white transition hover:brightness-110">Log in</button>
+      <div className="mx-auto mt-10 max-w-md rounded-2xl border border-line bg-card p-6 text-center sm:p-8">
+        <div className="mb-3 text-3xl">🔒</div>
+        <h3 className="mb-2 text-xl font-semibold text-ink">Log in to use the Attendance Tracker</h3>
+        <p className="mb-5 text-sm leading-relaxed text-mute">Your marks are saved under your own account. Log in with your roll number and the password the CR gave you.</p>
+        <button onClick={() => openAuth("login")} className="rounded-lg bg-blue-600 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 dark:bg-blue-500 dark:text-slate-950 dark:hover:bg-blue-400">Log in</button>
       </div>
     );
   }
@@ -59,7 +59,7 @@ export default function Attendance({ timetable, changes }) {
       </div>
       <div className="mb-6">
         <div className="mb-3">
-          <h3 className="text-lg font-bold text-ink">Attendance by subject</h3>
+          <h3 className="text-lg font-semibold text-ink">Attendance by subject</h3>
           <p className="mt-1 text-sm text-mute">Your progress and what to focus on next.</p>
         </div>
         <SubjectStats per={per} threshold={att.threshold} />
@@ -68,7 +68,7 @@ export default function Attendance({ timetable, changes }) {
         <KeyDates now={now} />
         <DataTools att={att} />
       </div>
-      <p className="mt-4 rounded-xl border border-line bg-card px-4 py-3 text-xs leading-relaxed text-mute">
+      <p className="mt-4 rounded-lg border border-line bg-card px-4 py-3 text-xs leading-relaxed text-mute">
         This tracker is view-only: your CR records and corrects every class. Each timetable entry counts once (a lab block counts once);
         past classes without a record count as missed; &quot;Not held&quot; removes a class from the totals. The {att.threshold}% limit is a display preference. Check your department&apos;s rule.
       </p>

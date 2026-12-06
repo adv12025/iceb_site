@@ -107,52 +107,43 @@ export default function ClubDirectory({ content }) {
       <Background />
       <Header active="clubs" hubHome={false} onOpenTracker={() => goHub("#attendance")} onOpenResults={() => goHub("#results")} onOpenSchedule={() => goHub("")} />
       <main id="home" className="relative mx-auto max-w-[1080px] px-4 pb-12 pt-6 sm:px-5 sm:pt-8">
-        <Link href="/" className="mb-4 inline-flex items-center gap-1.5 rounded-xl border border-line bg-card px-3.5 py-2 text-sm font-semibold text-accent hover:bg-soft">← Back to hub</Link>
+        <Link href="/" className="mb-5 inline-flex items-center gap-1.5 rounded-lg border border-line bg-card px-3 py-2 text-sm font-semibold text-ink transition-colors hover:border-accent hover:text-accent">← Back to hub</Link>
 
-        <section aria-labelledby="clubs-title" className="relative isolate overflow-hidden rounded-[1.8rem] border border-white/80 bg-gradient-to-br from-white/95 via-sky-50/85 to-cyan-100/60 p-6 shadow-card backdrop-blur-2xl dark:border-sky-200/15 dark:from-slate-950 dark:via-slate-900 dark:to-sky-950/40 sm:p-8">
-          <div aria-hidden className="pointer-events-none absolute -right-16 -top-24 size-80 rounded-full border border-sky-300/30" />
-          <div aria-hidden className="pointer-events-none absolute -right-4 -top-12 size-60 rounded-full border border-cyan-300/25" />
-          <div className="relative flex items-start justify-between gap-5">
-            <div className="max-w-2xl">
-              <div className="inline-flex items-center gap-2 rounded-full border border-sky-300/45 bg-white/65 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.19em] text-accent shadow-sm dark:bg-sky-950/25">
-                <span className="size-1.5 rounded-full bg-cyan-500" aria-hidden /> Club Space · NIT Trichy
-              </div>
-              <h1 id="clubs-title" className="mt-5 text-4xl font-extrabold leading-[1.06] tracking-[-0.04em] text-ink sm:text-5xl">Find your crowd.<br /><span className="bg-gradient-to-r from-sky-700 via-blue-600 to-cyan-600 bg-clip-text text-transparent dark:from-sky-300 dark:via-blue-300 dark:to-cyan-300">Make it yours.</span></h1>
-              <p className="mt-4 max-w-xl text-sm leading-relaxed text-mute sm:text-base">Meet the people and ideas behind campus life. Discover official club profiles, faculty-advisor contacts and updates—all in your own Club Space.</p>
-              <div className="mt-5 flex flex-wrap gap-2" aria-label="Club Space contents">
-                {["Official club profiles", "Club-linked notices", "Your saved favourites"].map(label => <span key={label} className="rounded-full border border-sky-200/65 bg-white/65 px-3 py-1.5 text-xs font-semibold text-sky-800 shadow-sm dark:border-sky-300/15 dark:bg-sky-950/25 dark:text-sky-200">{label}</span>)}
-              </div>
-            </div>
-            <div aria-hidden className="relative hidden h-48 w-36 shrink-0 lg:block">
-              <div className="absolute right-3 top-0 size-24 rotate-12 rounded-full bg-cyan-300/25 blur-2xl" />
-              <ClubMark category="technical" className="absolute right-8 top-2 size-24 rotate-12 rounded-[1.8rem]" />
-              <ClubMark category="cultural" className="absolute bottom-5 left-0 size-16 -rotate-12 rounded-2xl opacity-90" />
-              <span className="absolute bottom-5 right-2 grid size-12 place-items-center rotate-6 rounded-2xl border border-white/80 bg-white/55 text-xl text-sky-600 shadow-md backdrop-blur-xl dark:bg-slate-900/60 dark:text-sky-300">✦</span>
+        <section aria-labelledby="clubs-title" className="border-b border-line pb-7 sm:pb-8">
+          <div className="flex items-center gap-3">
+            <ClubMark category="technical" className="size-10 rounded-lg" />
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-accent">NIT Trichy</p>
+              <h1 id="clubs-title" className="mt-0.5 text-2xl font-bold tracking-tight text-ink sm:text-3xl">Club Space</h1>
             </div>
           </div>
-          <div className="relative mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-sky-200/50 pt-5 text-sm dark:border-sky-300/15">
-            <p className="flex items-baseline gap-2"><strong className="text-2xl font-extrabold text-ink">{CLUBS.length}</strong><span className="text-mute">clubs to discover</span></p>
-            <p className="flex items-baseline gap-2"><strong className="text-2xl font-extrabold text-ink">{ADVISOR_COUNT}</strong><span className="text-mute">faculty contacts</span></p>
-            <a href={CLUB_SOURCE.url} target="_blank" rel="noreferrer" className="ml-auto text-xs font-semibold text-accent hover:underline">Official sources, reviewed {CLUB_PROFILE_REVIEW_DATE} <span aria-hidden>↗</span></a>
+          <p className="mt-4 max-w-2xl text-sm leading-relaxed text-mute sm:text-base">Meet the people and ideas behind campus life. Discover official club profiles, faculty-advisor contacts and updates—all in your own Club Space.</p>
+          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-mute" aria-label="Club Space contents">
+            {["Official club profiles", "Club-linked notices", "Your saved favourites"].map(label => <span key={label}>{label}</span>)}
+          </div>
+          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-mute sm:text-sm">
+            <p><strong className="font-semibold text-ink">{CLUBS.length}</strong> clubs</p>
+            <p><strong className="font-semibold text-ink">{ADVISOR_COUNT}</strong> faculty contacts</p>
+            <a href={CLUB_SOURCE.url} target="_blank" rel="noreferrer" className="font-semibold text-accent hover:underline sm:ml-auto">Official sources, reviewed {CLUB_PROFILE_REVIEW_DATE} <span aria-hidden>↗</span></a>
           </div>
         </section>
 
         <FavouritesShelf pins={pins} onOpenClub={openClub} />
 
-        <section aria-labelledby="find-clubs-title" className="mt-5 rounded-3xl border border-line bg-card/85 p-4 shadow-sm backdrop-blur-xl sm:p-5">
+        <section aria-labelledby="find-clubs-title" className="mt-6 rounded-xl border border-line bg-card p-4 sm:p-5">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.17em] text-accent">The directory</p>
-              <h2 id="find-clubs-title" className="mt-1 text-xl font-extrabold text-ink">Find something that clicks.</h2>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">The directory</p>
+              <h2 id="find-clubs-title" className="mt-1 text-lg font-semibold text-ink">Find something that clicks.</h2>
             </div>
             <p className="text-xs text-mute">Search now includes official activities and focus areas.</p>
           </div>
-          <label htmlFor="club-search" className="mt-4 block text-sm font-bold text-ink">Search clubs, activities or advisors</label>
-          <input id="club-search" type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Try robotics, photography, consulting or a faculty name…" className="mt-2 w-full rounded-2xl border border-line bg-solid px-4 py-3 text-sm text-ink outline-none transition placeholder:text-mute focus:border-accent focus:ring-4 focus:ring-sky-500/15" />
+          <label htmlFor="club-search" className="mt-4 block text-sm font-semibold text-ink">Search clubs, activities or advisors</label>
+          <input id="club-search" type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Try robotics, photography, consulting or a faculty name…" className="mt-2 w-full rounded-lg border border-line bg-solid px-3.5 py-2.5 text-sm text-ink outline-none transition-colors placeholder:text-mute focus:border-accent focus:ring-2 focus:ring-sky-500/15" />
           <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Directory category filters">
             {CLUB_CATEGORIES.map(item => {
               const count = item === "all" ? CLUBS.length : CLUBS.filter(club => club.category === item).length;
-              return <button key={item} type="button" aria-pressed={category === item} onClick={() => setCategory(item)} className={cx("rounded-full border px-3.5 py-2 text-sm font-semibold transition", category === item ? "border-transparent bg-gradient-to-r from-sky-600 to-blue-600 text-white shadow-md shadow-sky-500/15" : "border-line bg-solid text-ink hover:border-accent")}>{item === "all" ? "All clubs" : capitalize(item)} <span className={cx("ml-1 text-xs", category === item ? "text-sky-100" : "text-mute")}>{count}</span></button>;
+              return <button key={item} type="button" aria-pressed={category === item} onClick={() => setCategory(item)} className={cx("rounded-lg border px-3 py-2 text-sm font-semibold transition-colors", category === item ? "border-accent bg-soft text-accent" : "border-line bg-solid text-ink hover:border-accent hover:bg-soft")}>{item === "all" ? "All clubs" : capitalize(item)} <span className={cx("ml-1 text-xs", category === item ? "text-accent" : "text-mute")}>{count}</span></button>;
             })}
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-3 text-xs text-mute">
@@ -167,26 +158,25 @@ export default function ClubDirectory({ content }) {
               const lead = club.advisors[0];
               const profile = CLUB_PROFILES[club.id];
               return (
-                <article key={club.id} aria-labelledby={`club-card-${club.id}`} className="group relative flex h-full flex-col overflow-hidden rounded-3xl border border-white/75 bg-card/90 p-5 shadow-sm backdrop-blur-xl transition duration-300 hover:-translate-y-1 hover:border-sky-300/65 hover:shadow-card dark:border-sky-200/10">
-                  <div aria-hidden className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-transparent via-sky-400/70 to-transparent opacity-0 transition group-hover:opacity-100" />
+                <article key={club.id} aria-labelledby={`club-card-${club.id}`} className="flex h-full flex-col rounded-xl border border-line bg-card p-4 transition-colors hover:border-sky-300 dark:hover:border-sky-800 sm:p-5">
                   <div className="flex items-start gap-3">
-                    <ClubMark category={club.category} className="size-11" />
+                    <ClubMark category={club.category} className="size-10 rounded-lg" />
                     <div className="min-w-0 flex-1">
-                      <p className="text-[11px] font-bold uppercase tracking-[0.15em] text-accent">{club.category}</p>
-                      <h2 id={`club-card-${club.id}`} className="mt-0.5 text-xl font-extrabold leading-snug text-ink">{club.name}</h2>
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-accent">{club.category}</p>
+                      <h2 id={`club-card-${club.id}`} className="mt-0.5 text-lg font-semibold leading-snug text-ink">{club.name}</h2>
                     </div>
-                    {pins.pinnedIds.has(club.id) && <span className="shrink-0 rounded-full bg-amber-400/15 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-300">Pinned</span>}
+                    {pins.pinnedIds.has(club.id) && <span className="shrink-0 rounded-md bg-amber-50 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">Pinned</span>}
                   </div>
-                  <p className="mt-4 min-h-[66px] text-sm leading-relaxed text-mute">{profile.summary}</p>
+                  <p className="mt-3 line-clamp-2 min-h-10 text-sm leading-relaxed text-mute">{profile.summary}</p>
                   <div className="mt-3 flex flex-wrap gap-1.5">
-                    {profile.tags.slice(0, 3).map(tag => <span key={tag} className="rounded-lg border border-sky-200/65 bg-sky-400/[0.07] px-2 py-1 text-[11px] font-semibold text-sky-700 dark:border-sky-300/15 dark:text-sky-300">{tag}</span>)}
+                    {profile.tags.slice(0, 3).map(tag => <span key={tag} className="rounded-md border border-line bg-solid px-2 py-1 text-[11px] font-medium text-mute">{tag}</span>)}
                   </div>
-                  <div className="mt-4 rounded-2xl border border-line bg-solid/60 p-3 text-sm">
+                  <div className="mt-4 border-t border-line pt-3 text-sm">
                     <p className="text-mute"><span className="font-semibold text-ink">{club.advisors.length > 1 ? "Faculty advisors:" : "Faculty advisor:"}</span> {lead.name}</p>
                     <p className="mt-1 text-xs text-mute">{lead.department}{club.advisors.length > 1 ? ` · +${club.advisors.length - 1} more in details` : ""}</p>
                   </div>
                   <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
-                    <button type="button" onClick={() => openClub(club)} aria-haspopup="dialog" className="flex-1 rounded-xl bg-sky-500/10 px-3.5 py-2.5 text-sm font-bold text-accent transition hover:bg-sky-500/20">View club <span aria-hidden>↗</span></button>
+                    <button type="button" onClick={() => openClub(club)} aria-haspopup="dialog" className="flex-1 rounded-lg border border-line bg-solid px-3.5 py-2 text-sm font-semibold text-accent transition-colors hover:border-accent hover:bg-soft">View club <span aria-hidden>↗</span></button>
                     <ClubPinButton club={club} pins={pins} />
                   </div>
                 </article>

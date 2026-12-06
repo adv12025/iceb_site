@@ -8,7 +8,7 @@ import ResultSummary from "./ResultSummary";
 
 const EMPTY_RESULTS = { CT1: null, CT2: null, ALL: null };
 const EMPTY_DIRTY = { CT1: false, CT2: false };
-const inputClass = "w-full rounded-xl border border-line bg-solid px-3 py-2.5 text-sm text-ink outline-none transition focus:border-indigo-500 read-only:bg-soft read-only:text-mute disabled:cursor-wait disabled:opacity-60 dark:focus:border-sky-400";
+const inputClass = "w-full rounded-lg border border-line bg-solid px-3 py-2.5 text-sm text-ink outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 read-only:bg-soft read-only:text-mute disabled:cursor-wait disabled:opacity-60 dark:focus:border-blue-400";
 
 function courseInputs(assessment, result, previous = null) {
   const scores = new Map((result?.marks || []).map(mark => [mark.course, mark.score]));
@@ -117,11 +117,11 @@ export default function Results() {
   if (status === "loading") return <div className="rounded-2xl border border-dashed border-line p-6 text-center text-mute">Checking your login…</div>;
   if (!user) {
     return (
-      <div className="mx-auto mt-10 max-w-md rounded-3xl border border-line bg-card p-8 text-center shadow-card">
-        <div className="mb-3 text-4xl">🔒</div>
-        <h2 className="mb-2 text-xl font-bold">Log in to see your results</h2>
-        <p className="mb-5 text-sm text-mute">Your subject marks, independent subject ranks and relative grades are private to your account. Use the same roll-number login as the rest of the hub.</p>
-        <button onClick={() => openAuth("login")} className="rounded-xl bg-gradient-to-br from-indigo-600 to-violet-500 px-6 py-2.5 font-bold text-white transition hover:brightness-110 dark:from-blue-700 dark:to-sky-500">Log in</button>
+      <div className="mx-auto mt-10 max-w-md rounded-2xl border border-line bg-card p-6 text-center sm:p-8">
+        <div className="mb-3 text-3xl">🔒</div>
+        <h2 className="mb-2 text-xl font-semibold text-ink">Log in to see your results</h2>
+        <p className="mb-5 text-sm leading-relaxed text-mute">Your subject marks, independent subject ranks and relative grades are private to your account. Use the same roll-number login as the rest of the hub.</p>
+        <button onClick={() => openAuth("login")} className="rounded-lg bg-blue-600 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 dark:bg-blue-500 dark:text-slate-950 dark:hover:bg-blue-400">Log in</button>
       </div>
     );
   }
@@ -136,32 +136,32 @@ export default function Results() {
 
   return (
     <div>
-      <div className="mb-5 rounded-2xl border border-indigo-400/25 bg-gradient-to-br from-indigo-500/10 via-violet-500/5 to-cyan-500/10 p-4 sm:p-5 dark:border-rose-400/25 dark:from-rose-950/40 dark:via-red-950/20 dark:to-rose-900/20">
+      <div className="mb-5 rounded-xl border border-line bg-card p-4 sm:p-5">
         <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-0 flex-1">
-            <h2 className="text-xl font-extrabold text-ink sm:text-2xl">Subject-wise assessment results</h2>
+            <h2 className="text-xl font-semibold text-ink">Subject-wise assessment results</h2>
             <p className="mt-1 text-sm text-mute">Signed in as <b className="text-ink">{user.name}</b> · {user.rollNo}</p>
           </div>
-          <button onClick={retry} disabled={loading || saving} className="rounded-xl border border-line bg-solid px-3.5 py-2 text-sm font-semibold text-accent transition hover:bg-soft disabled:opacity-50">Refresh all</button>
+          <button onClick={retry} disabled={loading || saving} className="rounded-lg border border-line bg-solid px-3.5 py-2 text-sm font-semibold text-accent transition hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50">Refresh all</button>
         </div>
         <p className="mt-3 text-xs leading-relaxed text-mute">Marks are self-reported. Each course has its own completed-student cohort, class average, rank, ties and S/A/B/C/D grade; no all-subject total is ranked. Only you can see your scores, and aggregates never reveal another student&apos;s name or marks. There is no leaderboard.</p>
-        {AUTH.demoMode && <p className="mt-2 text-xs text-amber-500"><b>Demo:</b> marks and windows are saved only in this browser.</p>}
+        {AUTH.demoMode && <p className="mt-2 text-xs text-amber-700 dark:text-amber-300"><b>Demo:</b> marks and windows are saved only in this browser.</p>}
       </div>
 
       <div className="mb-5 flex rounded-xl border border-line bg-card p-1" role="tablist" aria-label="Assessment results">
         {ASSESSMENT_TABS.map(tab => (
-          <button key={tab.id} id={`result-tab-${tab.id}`} role="tab" aria-selected={active === tab.id} aria-controls={`result-panel-${tab.id}`} onClick={() => selectTab(tab.id)} className={cx("flex-1 rounded-lg px-3 py-2.5 text-sm font-semibold transition", active === tab.id ? "bg-gradient-to-br from-indigo-600 to-violet-500 text-white dark:from-blue-800 dark:to-sky-600" : "text-mute hover:bg-soft hover:text-ink")}>
+          <button key={tab.id} id={`result-tab-${tab.id}`} role="tab" aria-selected={active === tab.id} aria-controls={`result-panel-${tab.id}`} onClick={() => selectTab(tab.id)} className={cx("flex-1 rounded-lg px-3 py-2.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500", active === tab.id ? "bg-blue-600 text-white dark:bg-blue-500 dark:text-slate-950" : "text-mute hover:bg-soft hover:text-ink")}>
             {tab.label}
           </button>
         ))}
       </div>
 
-      {loading && (hasAnyResult || notice) && <p className="mb-4 rounded-xl border border-line bg-card px-4 py-2.5 text-sm text-mute" role="status"><span className="mr-2 inline-block size-2 animate-pulse rounded-full bg-indigo-400 dark:bg-rose-400" />Syncing CT1, CT2 and cumulative results…</p>}
-      {!loading && notice && <p className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-400" role="status">{notice}{failedTabs.length === 0 && " Results are up to date."}</p>}
+      {loading && (hasAnyResult || notice) && <p className="mb-4 rounded-lg border border-line bg-card px-4 py-2.5 text-sm text-mute" role="status"><span className="mr-2 inline-block size-2 animate-pulse rounded-full bg-blue-500" />Syncing CT1, CT2 and cumulative results…</p>}
+      {!loading && notice && <p className="mb-4 rounded-lg border border-emerald-500/30 bg-emerald-500/[0.06] px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300" role="status">{notice}{failedTabs.length === 0 && " Results are up to date."}</p>}
       {failedTabs.length > 0 && !loading && (
-        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-400" role="alert">
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-rose-500/30 bg-rose-500/[0.06] px-4 py-3 text-sm text-rose-700 dark:text-rose-300" role="alert">
           <span className="min-w-0 flex-1"><b>Some results could not be refreshed.</b> {loadErrors[failedTabs[0]]}</span>
-          <button onClick={retry} className="rounded-lg border border-rose-500/30 bg-solid px-3 py-1.5 font-semibold">Try all again</button>
+          <button onClick={retry} className="rounded-lg border border-rose-500/30 bg-solid px-3 py-1.5 font-semibold transition hover:bg-rose-500/[0.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500">Try all again</button>
         </div>
       )}
 
@@ -169,21 +169,21 @@ export default function Results() {
         {(loading || !loadErrors[active]) && !result ? (
           <div className="rounded-2xl border border-dashed border-line p-8 text-center text-sm text-mute">Loading your private result…</div>
         ) : !result ? (
-          <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-6 text-center">
-            <p className="text-sm text-rose-400">{loadErrors[active] || "This result is not available."}</p>
-            <button onClick={retry} className="mt-3 rounded-xl border border-line bg-solid px-4 py-2 text-sm font-semibold text-accent">Try again</button>
+          <div className="rounded-xl border border-rose-500/30 bg-rose-500/[0.06] p-6 text-center">
+            <p className="text-sm text-rose-700 dark:text-rose-300">{loadErrors[active] || "This result is not available."}</p>
+            <button onClick={retry} className="mt-3 rounded-lg border border-line bg-solid px-4 py-2 text-sm font-semibold text-accent transition hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">Try again</button>
           </div>
         ) : (
           <>
             <ResultSummary result={result} stageResults={{ CT1: results.CT1, CT2: results.CT2 }} />
             {stage ? (
-              <section className="rounded-2xl border border-line bg-card p-4 shadow-card sm:p-5">
+              <section className="rounded-xl border border-line bg-card p-4 sm:p-5">
                 <div className="mb-4 flex flex-wrap items-start gap-3">
                   <div className="min-w-0 flex-1">
-                    <h3 className="text-lg font-bold text-ink">{active} subject marks</h3>
+                    <h3 className="text-lg font-semibold text-ink">{active} subject marks</h3>
                     <p className="mt-1 text-sm text-mute">All {stage.courses.length} active subjects are required to save this stage · configured maxima total {stageMaximum} marks. Grades still use each subject independently.</p>
                   </div>
-                  <span className={cx("rounded-full px-2.5 py-1 text-xs font-bold", result.isOpen ? "bg-emerald-500/10 text-emerald-400" : "bg-soft text-mute")}>{result.isOpen ? "Submissions open" : "Read only · closed"}</span>
+                  <span className={cx("rounded-md border px-2.5 py-1 text-xs font-semibold", result.isOpen ? "border-emerald-500/25 bg-emerald-500/[0.06] text-emerald-700 dark:text-emerald-300" : "border-line bg-soft text-mute")}>{result.isOpen ? "Submissions open" : "Read only · closed"}</span>
                 </div>
                 <form onSubmit={event => save(event, active)} noValidate className="grid gap-4">
                   <div className="grid gap-3 md:grid-cols-2">
@@ -194,13 +194,13 @@ export default function Results() {
                           <input type="number" inputMode="decimal" min="0" max={max} step="any" required autoComplete="off" name={course} value={inputs[active][course] ?? ""} onChange={event => updateScore(active, course, event.target.value)} readOnly={!result.isOpen} disabled={loading || saving} placeholder="Not submitted" aria-invalid={!!formErrors[course]} aria-describedby={formErrors[course] ? `${active}-${course}-error` : undefined} className={cx(inputClass, "pr-14", formErrors[course] && "border-rose-500")} />
                           <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-mute">/ {max}</span>
                         </span>
-                        {formErrors[course] && <span id={`${active}-${course}-error`} className="text-xs font-medium text-rose-400">{formErrors[course]}</span>}
+                        {formErrors[course] && <span id={`${active}-${course}-error`} className="text-xs font-medium text-rose-700 dark:text-rose-300">{formErrors[course]}</span>}
                       </label>
                     ))}
                   </div>
-                  {formErrors.form && <p className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-400" role="alert">{formErrors.form}</p>}
+                  {formErrors.form && <p className="rounded-lg border border-rose-500/30 bg-rose-500/[0.06] px-3 py-2 text-sm text-rose-700 dark:text-rose-300" role="alert">{formErrors.form}</p>}
                   <div className="flex flex-wrap items-center gap-3">
-                    <button type="submit" disabled={!editable} className="rounded-xl bg-gradient-to-br from-indigo-600 to-violet-500 px-5 py-2.5 text-sm font-bold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45 dark:from-blue-800 dark:to-sky-600">{saving ? "Saving marks…" : loading ? "Syncing…" : result.isOpen ? `Save ${active} marks` : `${active} is closed`}</button>
+                    <button type="submit" disabled={!editable} className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-45 dark:bg-blue-500 dark:text-slate-950 dark:hover:bg-blue-400">{saving ? "Saving marks…" : loading ? "Syncing…" : result.isOpen ? `Save ${active} marks` : `${active} is closed`}</button>
                     <p className="max-w-xl text-xs leading-relaxed text-mute">{result.isOpen ? "Saving replaces this stage’s complete subject object only. Blank or invalid scores are never sent." : "The CR has closed editing. Your previously saved marks remain visible above; blanks mean no saved mark, not zero."}</p>
                   </div>
                 </form>

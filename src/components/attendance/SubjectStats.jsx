@@ -17,10 +17,10 @@ export default function SubjectStats({ per, threshold }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       {per.map(c => (
-        <div key={c.course} className="rounded-2xl border border-line bg-card p-4 shadow-card sm:p-5">
+        <div key={c.course} className="rounded-xl border border-line bg-card p-4 sm:p-5">
           <div className="flex items-start justify-between gap-3">
             <b className="text-sm leading-snug text-ink">{c.course}</b>
-            <span className={cx("shrink-0 rounded-lg px-2.5 py-1 text-xs font-bold", TONE[c.status].chip)}>{c.pct === null ? "–" : c.pct.toFixed(0) + "%"}</span>
+            <span className={cx("shrink-0 rounded-md border px-2.5 py-1 text-xs font-semibold", TONE[c.status].chip)}>{c.pct === null ? "–" : c.pct.toFixed(0) + "%"}</span>
           </div>
           <div className="relative mt-4 h-2 rounded-full bg-soft">
             <div className={cx("h-full rounded-full transition-all", TONE[c.status].bar)} style={{ width: (c.pct || 0) + "%" }} />
@@ -28,11 +28,11 @@ export default function SubjectStats({ per, threshold }) {
           </div>
           <div className="mt-2 text-sm text-mute">
             {c.P} attended of {c.held} held · {c.total} planned this term
-            {c.A > 0 && <> · <span className="text-rose-400">{c.A} absent</span></>}
+            {c.A > 0 && <> · <span className="text-rose-700 dark:text-rose-300">{c.A} absent</span></>}
           </div>
           <p className="mt-1.5 text-sm">{advice(c, threshold)}</p>
           {c.U > 0 && (
-            <p className="mt-3 rounded-lg border border-amber-500/25 bg-amber-500/5 px-3 py-1.5 text-xs font-semibold text-amber-500">
+            <p className="mt-3 rounded-lg border border-amber-500/25 bg-amber-500/[0.06] px-3 py-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
               {c.U} awaiting your CR&apos;s attendance record
             </p>
           )}
