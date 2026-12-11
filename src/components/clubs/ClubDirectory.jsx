@@ -19,6 +19,7 @@ import ClubDetailsModal from "./ClubDetailsModal";
 import ClubPinButton from "./ClubPinButton";
 import FavouritesShelf from "./FavouritesShelf";
 import { ClubMark } from "./ClubVisuals";
+import { useLiveContent } from "@/lib/useLiveContent";
 
 const BASE = { announcements: ANNOUNCEMENTS, notes: NOTES, links: LINKS, changes: SCHEDULE_CHANGES, timetable: TIMETABLE };
 const ADVISOR_COUNT = CLUBS.reduce((total, club) => total + club.advisors.length, 0);
@@ -31,6 +32,7 @@ const hashClubId = () => {
 export default function ClubDirectory({ content }) {
   const { status } = useAuth();
   const pins = useClubPins();
+  const liveContent = useLiveContent(content);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
   const [selectedId, setSelectedId] = useState("");
@@ -60,7 +62,7 @@ export default function ClubDirectory({ content }) {
     };
   }, []);
 
-  const announcements = useMemo(() => buildData(BASE, content, sheet).announcements, [content, sheet]);
+  const announcements = useMemo(() => buildData(BASE, liveContent, sheet).announcements, [liveContent, sheet]);
   const selectedClub = selectedId ? clubById(selectedId) : null;
 
   const openClub = club => {

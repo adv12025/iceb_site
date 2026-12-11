@@ -617,6 +617,72 @@ async function setStudentMark(rollNo, assessment, course, score, maximum) {
   write(ASSESSMENT_MARKS, { ...store, [target.id]: { ...store[target.id], [assessment]: { ...current, [course]: parsed } } });
 }
 
+/* ---- browser-only content publishing ---- */
+const CONTENT_STATE = "iceb-content-v1"; // { items: [{ id, kind, data }], timetable: object|null, initialized: bool }
+const contentState = () => {
+  const saved = read(CONTENT_STATE, null);
+  return {
+    items: Array.isArray(saved?.items) ? saved.items.filter(item => item && typeof item.id === "string" && ["note", "announcement", "link", "archive"].includes(item.kind) && item.data && typeof item.data === "object") : [],
+    timetable: saved?.timetable && typeof saved.timetable === "object" ? saved.timetable : null,
+    initialized: saved?.initialized === true,
+  };
+};
+
+async function getContent() {
+  const state = contentState();
+  const of = kind => state.items.filter(item => item.kind === kind).map(item => ({ ...item.data, id: item.id }));
+  return {
+    initialized: state.initialized,
+    announcements: of("announcement"),
+    notes: of("note"),
+    links: of("link"),
+    archives: of("archive"),
+    timetable: state.timetable,
+  };
+}
+
+async function addContentItem(kind, item) {
+  await requireCR();
+  if (!["note", "announcement", "link", "archive"].includes(kind) || !item || typeof item !== "object" || Array.isArray(item)) {
+    throw new AuthError(CODES.INVALID, "Choose valid content before saving.");
+  }
+  const state = contentState();
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  const data = { ...item };
+  delete data.id;
+  state.items.push({ id, kind, data });
+  write(CONTENT_STATE, { ...state, initialized: true });
+  return id;
+}
+
+async function deleteContentItem(kind, itemId) {
+  await requireCR();
+  const state = contentState();
+  write(CONTENT_STATE, { ...state, items: state.items.filter(item => !(item.kind === kind && item.id === itemId)) });
+}
+
+async function setWeeklyTimetable(timetable) {
+  await requireCR();
+  const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  if (!timetable || typeof timetable !== "object" || Array.isArray(timetable)
+    || days.some(day => !Array.isArray(timetable[day]))) {
+    throw new AuthError(CODES.INVALID, "The timetable needs all seven days.");
+  }
+  const state = contentState();
+  write(CONTENT_STATE, { ...state, timetable, initialized: true });
+}
+
+async function clearWeeklyTimetable() {
+  await requireCR();
+  const state = contentState();
+  write(CONTENT_STATE, { ...state, timetable: null });
+}
+
+async function uploadContentFile() {
+  await requireCR();
+  throw new AuthError(CODES.UNAVAILABLE, "File uploads need the live Supabase backend. Use a link in demo mode.");
+}
+
 /* Called when the session changes in ANOTHER tab (log in/out there updates this tab too). Returns an unsubscribe function. */
 function onChange(callback) {
   const handler = e => { if (e.key === SESSION || e.key === null) getSession().then(callback); };
@@ -624,4 +690,4 @@ function onChange(callback) {
   return () => removeEventListener("storage", handler);
 }
 
-export const mockProvider = { name: "mock (this browser only)", getSession, signIn, signOut, changePassword, updateDisplayName, requestPasswordReset, signUp, listUsers, resetPassword, createUser, setMustChange, getSessionAttendance, saveSessionAttendance, addExtraClass, deleteExtraClass, cancelClass, deleteCancellation, getAssessmentResult, submitAssessmentMarks, getAssessmentWindows, setAssessmentOpen, getAssessmentConfig, updateAssessmentCourses, getResults, saveSubjectMark, getSubjectWindows, setSubjectOpen, getAllMarks, setStudentMark, getClubPins, toggleClubPin, onChange };
+export const mockProvider = { name: "mock (this browser only)", getSession, signIn, signOut, changePassword, updateDisplayName, requestPasswordReset, signUp, listUsers, resetPassword, createUser, setMustChange, getSessionAttendance, saveSessionAttendance, addExtraClass, deleteExtraClass, cancelClass, deleteCancellation, getAssessmentResult, submitAssessmentMarks, getAssessmentWindows, setAssessmentOpen, getAssessmentConfig, updateAssessmentCourses, getResults, saveSubjectMark, getSubjectWindows, setSubjectOpen, getAllMarks, setStudentMark, getContent, addContentItem, deleteContentItem, setWeeklyTimetable, clearWeeklyTimetable, uploadContentFile, getClubPins, toggleClubPin, onChange };

@@ -67,6 +67,13 @@ export function AuthProvider({ children }) {
     setSubjectOpen: (assessment, course, isOpen) => auth.setSubjectOpen(assessment, course, isOpen),
     getAllMarks: () => auth.getAllMarks(),
     setStudentMark: (rollNo, assessment, course, score, maximum) => auth.setStudentMark(rollNo, assessment, course, score, maximum),
+    /* CR content publishing: notes, announcements, links, archive and timetable. */
+    getContent: () => auth.getContent(),
+    addContentItem: (kind, item) => auth.addContentItem(kind, item),
+    deleteContentItem: (kind, id) => auth.deleteContentItem(kind, id),
+    setWeeklyTimetable: timetable => auth.setWeeklyTimetable(timetable),
+    clearWeeklyTimetable: () => auth.clearWeeklyTimetable(),
+    uploadContentFile: (file, folder) => auth.uploadContentFile(file, folder),
     /* Own-only personal club pins. Guests browse clubs but must sign in to save. */
     getClubPins,
     toggleClubPin,

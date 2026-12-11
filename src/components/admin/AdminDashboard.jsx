@@ -7,6 +7,7 @@ import AttendanceAdmin from "@/components/admin/AttendanceAdmin";
 import ExtraClassesAdmin from "@/components/admin/ExtraClassesAdmin";
 import CancellationAdmin from "@/components/admin/CancellationAdmin";
 import AssessmentResultsAdmin from "@/components/admin/AssessmentResultsAdmin";
+import ContentAdmin from "@/components/admin/content/ContentAdmin";
 import { cx } from "@/components/ui";
 
 /* Admin dashboard: official daily attendance plus the existing account tools. CR only. */
@@ -93,7 +94,7 @@ export default function AdminDashboard({ user, onSignOut, timetable, changes, ex
         </div>
 
         <div className="mb-4 flex flex-wrap gap-1 rounded-xl border border-line bg-card p-1" role="tablist" aria-label="Admin tools">
-          {[["attendance", "Class attendance"], ["extras", "Schedule editor"], ["results", "Results & marks"], ["accounts", "Student accounts"]].map(([id, label]) => (
+          {[["attendance", "Class attendance"], ["extras", "Schedule editor"], ["results", "Results & marks"], ["content", "Content"], ["accounts", "Student accounts"]].map(([id, label]) => (
             <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
               className={cx("min-w-[140px] flex-1 rounded-lg px-3 py-2 text-sm font-semibold transition", tab === id ? "bg-gradient-to-br from-sky-600 to-cyan-500 text-white" : "text-mute hover:bg-soft hover:text-ink")}>
               {label}
@@ -110,6 +111,8 @@ export default function AdminDashboard({ user, onSignOut, timetable, changes, ex
           </div>
         ) : tab === "results" ? (
           <AssessmentResultsAdmin />
+        ) : tab === "content" ? (
+          <ContentAdmin />
         ) : (
           <div role="tabpanel">
             {notice && (

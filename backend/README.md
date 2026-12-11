@@ -33,7 +33,8 @@ backend/
 ├── scripts/
 │   ├── test-db.mjs                    builds a throwaway local Postgres, applies migrations, runs the tests, deletes it
 │   ├── test-provider.mjs              tests the website's Supabase login code against a fake Supabase (no network)
-│   └── create-students.mjs            CR tool: creates accounts from your roster (dry run by default), resets one password
+│   ├── create-students.mjs            CR tool: creates accounts from your roster (dry run by default), resets one password
+│   └── import-content.mjs             one-time content.json -> Supabase import (dry run by default)
 └── supabase/
     ├── migrations/
     │   ├── 0001_identity_and_attendance.sql    identity + attendance tables (never edit an applied migration)
@@ -46,7 +47,10 @@ backend/
     │   ├── 0008_subject_relative_grades.sql   independent subject cohorts, ranks, ties and S/A/B/C grades
     │   ├── 0009_personally_pinned_clubs.sql   private own-account club pin set and secure toggle RPCs
     │   ├── 0010_subject_result_portal.sql     six-subject CT1/CT2/total portal, per-subject windows, median and CR marks table
-    │   └── 0011_cr_edit_student_marks.sql     CR correction/clear of any student subject mark (roll-number targeted)
+    │   ├── 0011_cr_edit_student_marks.sql     CR correction/clear of any student subject mark (roll-number targeted)
+    │   └── 0012_content_publishing.sql        DB-backed notes/announcements/links/archive + weekly timetable, public read RPC
+    ├── storage/
+    │   └── content_bucket.sql                 public-read/CR-write Supabase Storage bucket (run after 0012)
     └── tests/
         ├── _supabase_stub.sql                  test-only imitation of Supabase's login tables (never run on real Supabase)
         ├── 0001_identity_and_attendance.test.sql   stage 1 identity and personal-row security tests
@@ -59,7 +63,8 @@ backend/
         ├── 0008_subject_relative_grades.test.sql subject-local cohorts, exact cumulative sums and grade-boundary tests
         ├── 0009_personally_pinned_clubs.test.sql own-only pins, active profiles, isolation and secure toggle tests
         ├── 0010_subject_result_portal.test.sql per-subject windows, one-mark saves, median/total stats and CR marks-table tests
-        └── 0011_cr_edit_student_marks.test.sql CR-only edit/clear, closed-window corrections, roll targeting and range tests
+        ├── 0011_cr_edit_student_marks.test.sql CR-only edit/clear, closed-window corrections, roll targeting and range tests
+        └── 0012_content_publishing.test.sql public reads, CR-only writes, URL safety, timetable and archive tests
 ```
 
 ## Run the tests (any time, nothing is installed or changed)
@@ -139,6 +144,19 @@ Averages and medians use submitted marks only (blank is not zero), and no rank, 
 
 `set_student_mark(p_roll_no, p_assessment, p_course, p_score)` is active-CR-only and targets one active student by roll number — it never accepts an auth UUID. It validates the active subject and maximum, then upserts the mark; a `null` score deletes that student's saved mark for the subject/exam. Corrections are allowed even while the subject window is closed, because the CR is fixing data rather than entering it as a student. The admin **Student marks** table uses this RPC with a per-row Save button; blank + Save clears the mark.
 
+### Online content publishing (migration 0012)
+
+`content_items` stores four kinds — `note`, `announcement`, `link`, `archive` — as validated JSON, and `content_settings` stores the optional weekly timetable override. Public readers call **`get_public_content()`** (anonymous execute) and receive the same shape the site already understood: `announcements`, `notes`, `links`, `archives`, `timetable` plus an `initialized` flag. All writes are active-CR-only: `add_content_item(kind, data)`, `delete_content_item(kind, id)`, `set_weekly_timetable(tt)` and `clear_weekly_timetable()`. URLs are restricted to `http(s)://` or `files/…`, so `javascript:`/`data:` links cannot be published. The admin **Content** tab publishes instantly; no git push or local server is involved.
+
+Files are uploaded from the browser straight to the **`content` Supabase Storage bucket** (`backend/supabase/storage/content_bucket.sql`): public read, CR-only insert/update/delete, 50 MB limit and a PDF/PPT/DOC/image MIME allowlist. The service key and GitHub token are never in the site. The site starts with the static `content.json` and switches to the database copy only after `content_initialized` is set by `node scripts/import-content.mjs --apply`, so the migration cannot blank the site by accident.
+
+Run order for an existing project:
+
+1. Apply `0012_content_publishing.sql` in the Supabase SQL Editor.
+2. Run `content_bucket.sql` (creates the bucket and policies).
+3. In `backend`: `node scripts/import-content.mjs` (dry run) then `--apply`.
+4. Deploy the updated site.
+
 
 
 ### How "username = roll number" works
@@ -174,8 +192,8 @@ What is left is the part only you can do, because it touches your account and yo
 
 ### A. Load the design into your project
 1. Supabase dashboard -> your project -> left menu **SQL Editor** -> **New query**.
-2. Apply `backend/supabase/migrations/0001_identity_and_attendance.sql`, `0002_official_class_attendance.sql`, `0003_student_attendance_view_only.sql`, `0004_extra_classes.sql`, `0005_class_cancellations.sql`, `0006_assessment_results.sql`, `0007_editable_assessment_courses.sql`, `0008_subject_relative_grades.sql`, `0009_personally_pinned_clubs.sql`, `0010_subject_result_portal.sql`, and `0011_cr_edit_student_marks.sql` **in that order**. Open each in Notepad or VS Code, copy everything, paste it into the editor, and click **Run**. On an existing project, run only the migrations not applied previously (never re-run an applied migration).
-3. You should see "Success" after each migration. Migration 0002 enables daily attendance recording; 0003 makes students view-only; 0004 enables live extras; 0005 enables not-held classes and holiday declarations; 0006 enables private CT marks; 0007 enables CR-editable subjects and maxima; 0008 enables independent subject ranks and relative grades; 0009 enables own-account personal club pins; 0010 enables the six-subject CT1/CT2/total portal with per-subject windows and medians; 0011 lets the CR correct or clear any student's mark. Then open **Table Editor**: ten tables (`profiles`, `attendance_marks`, `attendance_settings`, `extra_classes`, `class_cancellations`, `assessment_windows`, `assessment_courses`, `assessment_marks`, `assessment_subject_windows`, `club_pins`), each marked **RLS enabled**. If something errors, send me the red message.
+2. Apply `backend/supabase/migrations/0001_identity_and_attendance.sql`, `0002_official_class_attendance.sql`, `0003_student_attendance_view_only.sql`, `0004_extra_classes.sql`, `0005_class_cancellations.sql`, `0006_assessment_results.sql`, `0007_editable_assessment_courses.sql`, `0008_subject_relative_grades.sql`, `0009_personally_pinned_clubs.sql`, `0010_subject_result_portal.sql`, `0011_cr_edit_student_marks.sql`, and `0012_content_publishing.sql` **in that order**; then run `backend/supabase/storage/content_bucket.sql` once. Open each in Notepad or VS Code, copy everything, paste it into the editor, and click **Run**. On an existing project, run only the migrations not applied previously (never re-run an applied migration).
+3. You should see "Success" after each migration. Migration 0002 enables daily attendance recording; 0003 makes students view-only; 0004 enables live extras; 0005 enables not-held classes and holiday declarations; 0006 enables private CT marks; 0007 enables CR-editable subjects and maxima; 0008 enables independent subject ranks and relative grades; 0009 enables own-account personal club pins; 0010 enables the six-subject CT1/CT2/total portal with per-subject windows and medians; 0011 lets the CR correct or clear any student's mark; 0012 + storage add online content publishing and file uploads. Then open **Table Editor**: twelve tables (`profiles`, `attendance_marks`, `attendance_settings`, `extra_classes`, `class_cancellations`, `assessment_windows`, `assessment_courses`, `assessment_marks`, `assessment_subject_windows`, `club_pins`, `content_items`, `content_settings`), each marked **RLS enabled**. If something errors, send me the red message. After 0012, run `node scripts/import-content.mjs` then `--apply` in `backend` to copy the current `content.json` into the database.
 
 ### B. Put your secret settings on your PC (never in chat or git)
 1. Copy `backend/.env.example` to `backend/.env.local`.

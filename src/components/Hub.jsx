@@ -7,6 +7,7 @@ import { SCHEDULE_CHANGES, TIMETABLE } from "@/data/timetable";
 import { buildData, loadSheet } from "@/lib/content";
 import { useExtraClasses } from "@/lib/useExtraClasses";
 import { mergeLiveChanges } from "@/lib/extraClasses";
+import { useLiveContent } from "@/lib/useLiveContent";
 import { Section } from "./ui";
 import { NAV, ic } from "./nav";
 import Background from "./Background";
@@ -34,10 +35,11 @@ export default function Hub({ content }) {
   const closeResults = () => { setResultsOpen(false); if (location.hash === "#results") history.back(); };
   const search = useRef(null);
   const { changes: liveChanges } = useExtraClasses();
+  const liveContent = useLiveContent(content);
   const data = useMemo(() => {
-    const base = buildData(BASE, content, sheet);
+    const base = buildData(BASE, liveContent, sheet);
     return mergeLiveChanges(base, liveChanges);
-  }, [content, sheet, liveChanges]);
+  }, [liveContent, sheet, liveChanges]);
   const query = q.trim().toLowerCase();
 
   useEffect(() => { loadSheet(BASE).then(setSheet); }, []);

@@ -11,6 +11,7 @@ import content from "@/data/content.json";
 import { buildData, loadSheet } from "@/lib/content";
 import { useExtraClasses } from "@/lib/useExtraClasses";
 import { mergeLiveChanges } from "@/lib/extraClasses";
+import { useLiveContent } from "@/lib/useLiveContent";
 
 const BASE = { announcements: ANNOUNCEMENTS, notes: NOTES, links: LINKS, changes: SCHEDULE_CHANGES, timetable: TIMETABLE };
 
@@ -20,12 +21,13 @@ export default function AdminPage() {
   const { user, status, isCR, signOut } = useAuth();
   const [sheet, setSheet] = useState(null);
   const { extraClasses, cancellations, changes: liveChanges, loading: extrasLoading, error: extrasError, reload: onExtrasChanged } = useExtraClasses();
+  const liveContent = useLiveContent(content);
   /* Use the exact timetable/change merge as the personal tracker so both sides
      always produce the same canonical date|time|course session IDs. */
   const data = useMemo(() => {
-    const base = buildData(BASE, content, sheet);
+    const base = buildData(BASE, liveContent, sheet);
     return mergeLiveChanges(base, liveChanges);
-  }, [sheet, liveChanges]);
+  }, [liveContent, sheet, liveChanges]);
 
   useEffect(() => {
     let alive = true;

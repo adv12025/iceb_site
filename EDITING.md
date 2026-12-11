@@ -98,6 +98,18 @@ Use the admin tool (`ice-b-admin-next\Admin.bat`) for announcements, notes, link
 | CR-only **Results & subject windows** per-subject open/close switches, editable student roll-number marks table (sortable by roll, CT1, CT2 or total) and active-subject/maxima controls | `components/admin/AssessmentResultsAdmin.jsx` |
 | Subject portal, per-subject submission, CR marks read/edit RPCs; legacy 0006/0008 aggregates stay for older tests | `lib/auth/supabaseProvider.js`, `backend/supabase/migrations/0010_subject_result_portal.sql`, `0011_cr_edit_student_marks.sql` |
 
+### Content publishing (online admin)
+| What you see / change | File |
+|---|---|
+| Admin **Content** tab: announcements, notes/PPT upload, links, weekly timetable, archive | `components/admin/content/ContentAdmin.jsx` |
+| Public live reads with static `content.json` fallback | `lib/liveContent.js`, `lib/useLiveContent.js` |
+| Notes/announcements/links/archive + timetable tables, public read RPC, CR-only write RPCs | `backend/supabase/migrations/0012_content_publishing.sql` |
+| Public-read / CR-only-upload `content` Storage bucket | `backend/supabase/storage/content_bucket.sql` |
+| One-time import of the current `content.json` | `backend/scripts/import-content.mjs` |
+| Live content drives the hub, archive and club announcements | `components/Hub.jsx`, `app/archive/page.jsx`, `components/clubs/ClubDirectory.jsx` |
+
+The old `ice-b-admin-next` app is no longer needed for notes/announcements/links/timetable/archive. It can stay as a local backup, but publishing happens in `/admin` → **Content**.
+
 ### Notes section (dropdown inside dropdown)
 Subject dropdown > one dropdown per kind (Slides, Notes, PYQs...) > files. Slides/Notes always expose separate CT1 (default), CT2, and End Sem tabs with unit groups inside. Existing untagged material starts in CT1; assign CT2 on new uploads or map existing IDs in `src/data/note-groups.js`. PYQs are split by exam.
 | What you see | File |

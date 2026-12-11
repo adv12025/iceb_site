@@ -189,6 +189,14 @@ export const myProvider = {
   getAllMarks(),                                // active CR only -> [{ rollNo, marks: [{ assessment, course, score }] }]
   setStudentMark(rollNo, assessment, course, score, maximum), // active CR only; blank/null clears -> void
 
+  // Online content publishing (migration 0012):
+  getContent(),                                // public read -> { initialized, announcements, notes, links, archives, timetable }
+  addContentItem(kind, item),                  // active CR only -> new id
+  deleteContentItem(kind, id),                 // active CR only -> void
+  setWeeklyTimetable(timetable),               // active CR only -> void
+  clearWeeklyTimetable(),                      // active CR only -> void
+  uploadContentFile(file, folder),             // active CR only -> public URL
+
   // Own-only personal club pins; never accepts a target user ID or returns aggregate/admin data:
   getClubPins(),                              // -> string[] containing only the caller's canonical club IDs
   toggleClubPin(clubId),                      // -> { clubId, pinned }; active own profile only, database derives the owner
@@ -206,6 +214,9 @@ The Supabase `getAssessmentResult` implementation calls **`get_my_subject_grades
 For CT1/CT2, `marks` and `courses` are derived from those own subjects only: they preserve existing form prefill and current active maxima. ALL is read-only and does not synthesize stage prefill metadata. Legacy aggregate wrapper fields remain available to static callers but are `null` on new responses; **no total across subjects determines a rank or grade**. Cumulative subjects add only CT1 + CT2 scores for the same course when both stages are active, or use its single active stage. Each subject independently assigns S to the top 10%, A to the next 20%, B to the next 30%, and C to the remaining 40%; boundaries round up and boundary ties receive the higher grade. A normalized `D` is also permitted as a future fallback.
 
 The **current student UI and admin results panel use migration 0010 instead**: `getResults()` returns six subjects, each with `stages` (per-exam `score`, `maximum`, `isOpen`, `studentCount`, `average`, `median`) and a `total` (`score`, `maximum`, `complete`, `average`, `median`, `studentCount`). `saveSubjectMark` saves exactly one subject mark and requires that subject's window to be open; the CR toggles windows with `setSubjectOpen`, reads every student's roll-number-only marks through `getAllMarks`, and can correct or clear any student's mark with `setStudentMark` from migration 0011 (allowed even while the window is closed). Averages and medians use submitted marks only, blanks stay `null` (never zero), and no rank, grade or leaderboard exists. The legacy 0008 grade methods remain for their tests and older callers.
+
+Content publishing (migration 0012) uses `getContent()` for the public shape shared with `content.json`, and CR-only `addContentItem`, `deleteContentItem`, `setWeeklyTimetable`, `clearWeeklyTimetable`. `uploadContentFile` uploads directly to the public `content` Storage bucket with the CR's session; it validates 50 MB and a PDF/PPT/DOC/image MIME allowlist and returns the public URL. The browser never receives the service key or any GitHub credential.
+
 
 
 `user` is exactly:

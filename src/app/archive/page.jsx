@@ -1,10 +1,11 @@
 "use client";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo } from "react";
 import { Section, Chips, Empty } from "@/components/ui";
 import Header from "@/components/Header";
 import { ARCHIVE, ARCHIVE_TYPES, ARCHIVE_YEARS, groupByType } from "@/data/archive";
 import staticContent from "@/data/content.json";
 import { href } from "@/components/ui";
+import { useLiveContent } from "@/lib/useLiveContent";
 
 /* Archive page — separate from the live site.
    Old papers, old announcements, old notices, retired data.
@@ -16,21 +17,10 @@ import { href } from "@/components/ui";
 export default function ArchivePage() {
   const [yr, setYr] = useState("all");
   const [type, setType] = useState("all");
-  const [liveContent, setLiveContent] = useState(null);
+  const content = useLiveContent(staticContent);
 
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/content.json")
-      .then(async r => { if (!r.ok) throw new Error("failed"); return r.json(); })
-      .then(data => { if (!cancelled) setLiveContent(data); })
-      .catch(() => {}); // fall back to static import
-    return () => { cancelled = true; };
-  }, []);
-
-  const content = liveContent || staticContent;
-
-  /* Group admin-added archive items (from content.json) by year into blocks,
-     then merge with built-in archive.js blocks. */
+  /* Group admin-added archive items by year into blocks, then merge with
+     built-in archive.js blocks. */
   const adminArchives = useMemo(() => (content?.archives || []).map(a => ({
     id: a.id,
     type: a.type,

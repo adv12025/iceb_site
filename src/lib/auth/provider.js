@@ -30,6 +30,9 @@ function lazy(load) {
     getResults: call("getResults"), saveSubjectMark: call("saveSubjectMark"),
     getSubjectWindows: call("getSubjectWindows"), setSubjectOpen: call("setSubjectOpen"), getAllMarks: call("getAllMarks"),
     setStudentMark: call("setStudentMark"),
+    getContent: call("getContent"), addContentItem: call("addContentItem"), deleteContentItem: call("deleteContentItem"),
+    setWeeklyTimetable: call("setWeeklyTimetable"), clearWeeklyTimetable: call("clearWeeklyTimetable"),
+    uploadContentFile: call("uploadContentFile"),
     getClubPins: call("getClubPins"), toggleClubPin: call("toggleClubPin"),
     onChange(callback) {
       let off, dead = false;

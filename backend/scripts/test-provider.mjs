@@ -33,21 +33,105 @@ let pass = 0, fail = 0;
 const ok = (name, cond, extra = "") => { if (cond) { pass++; console.log("  PASS ", name); } else { fail++; console.log("  FAIL ", name, extra); } };
 const rejects = async (fn) => { try { await fn(); return null; } catch (e) { return e; } };
 
+const world = () => ({
+  accounts: { "pilot0001@iceb.local": { id: "u1", password: "Temp-1234" }, "pilot0002@iceb.local": { id: "u2", password: "Temp-5678" } },
+  profiles: {
+    u1: { roll_no: "PILOT0001", display_name: null, must_change_password: true, created_at: "2026-10-12T00:00:00Z" },
+    u2: { roll_no: "PILOT0002", display_name: "Ravi", must_change_password: false, created_at: "2026-10-12T00:00:00Z" },
+  },
+});
+
+console.log("online content publishing");
+{
+  const published = { initialized: true, announcements: [{ id: "abc123def45", title: "Notice" }], notes: [], links: [], archives: [], timetable: null };
+  const c = fakeClient({ ...world(), rpcResults: {
+    get_public_content: published,
+    add_content_item: "newcontent1",
+    delete_content_item: null,
+    set_weekly_timetable: null,
+    clear_weekly_timetable: null,
+  } });
+  const p = createSupabaseProvider(c);
+  const content = await p.getContent();
+  ok("content reader calls the public RPC and returns its payload",
+    content === published && c.calls.rpc.some(call => call.name === "get_public_content" && Object.keys(call.args || {}).length === 0));
+
+  const added = await p.addContentItem("note", { semester: "Semester 1", subject: "Physics", title: "Unit 1", type: "pyq", url: "https://example.com/a.pdf" });
+  const addCall = c.calls.rpc.find(call => call.name === "add_content_item");
+  ok("content add sends only kind and data and returns the new id",
+    added === "newcontent1" && addCall?.args.p_kind === "note"
+      && addCall.args.p_data.title === "Unit 1" && Object.keys(addCall.args).length === 2);
+  const beforeInvalid = c.calls.rpc.filter(call => call.name === "add_content_item").length;
+  const badKind = await rejects(() => p.addContentItem("essay", { title: "x" }));
+  const badItem = await rejects(() => p.addContentItem("note", []));
+  ok("invalid content kinds or shapes are refused before any RPC",
+    badKind instanceof AuthError && badItem instanceof AuthError
+      && c.calls.rpc.filter(call => call.name === "add_content_item").length === beforeInvalid);
+
+  await p.deleteContentItem("note", "abc123def45");
+  const deleteCall = c.calls.rpc.find(call => call.name === "delete_content_item");
+  ok("content delete sends the kind and id only",
+    deleteCall?.args.p_kind === "note" && deleteCall.args.p_id === "abc123def45" && Object.keys(deleteCall.args).length === 2);
+
+  const timetable = { Monday: [{ course: "Physics", start: "09:20", end: "10:10" }], Tuesday: [], Wednesday: [], Thursday: [], Friday: [], Saturday: [], Sunday: [] };
+  await p.setWeeklyTimetable(timetable);
+  const setCall = c.calls.rpc.find(call => call.name === "set_weekly_timetable");
+  ok("timetable save sends exactly the weekly object",
+    setCall?.args.p_timetable.Monday[0].course === "Physics" && Object.keys(setCall.args).length === 1);
+  await p.clearWeeklyTimetable();
+  ok("timetable reset calls the clear RPC with no arguments",
+    c.calls.rpc.some(call => call.name === "clear_weekly_timetable" && Object.keys(call.args || {}).length === 0));
+
+  const file = { name: "Unit 1 notes.pdf", size: 1024, type: "application/pdf" };
+  const url = await p.uploadContentFile(file, "notes");
+  const upload = c.calls.uploads[0];
+  ok("a valid PDF uploads to the notes folder and returns its public URL",
+    upload?.bucket === "content" && upload.path.startsWith("notes/") && upload.path.endsWith("Unit_1_notes.pdf")
+      && upload.options.contentType === "application/pdf" && /^https:\/\/example\.supabase\.co\/storage\/v1\/object\/public\/content\/notes\//.test(url));
+  const beforeUpload = c.calls.uploads.length;
+  const badType = await rejects(() => p.uploadContentFile({ name: "x.html", size: 10, type: "text/html" }, "notes"));
+  const tooBig = await rejects(() => p.uploadContentFile({ name: "x.pdf", size: 51 * 1024 * 1024, type: "application/pdf" }, "notes"));
+  const badFolder = await rejects(() => p.uploadContentFile(file, "secrets"));
+  ok("unsafe file types, oversized files and unknown folders are refused before upload",
+    badType instanceof AuthError && tooBig instanceof AuthError && badFolder instanceof AuthError
+      && c.calls.uploads.length === beforeUpload);
+
+  const forbidden = await rejects(() => createSupabaseProvider(fakeClient({ ...world(), rpcResults: {
+    add_content_item: { data: null, error: { code: "42501", message: "only an active CR can add content" } },
+  } })).addContentItem("link", { name: "x", group: "g", url: "https://example.com" }));
+  ok("a non-CR content write gets a safe class-rep message",
+    forbidden instanceof AuthError && /class rep/.test(forbidden.message) && !/only an active CR/.test(forbidden.message));
+}
+
 console.log("lazy provider forwarding");
 {
   const code = readFileSync(join(src, "provider.js"), "utf8");
   ok("live lazy wrapper forwards every subject-portal method",
-    ["getResults", "saveSubjectMark", "getSubjectWindows", "setSubjectOpen", "getAllMarks", "setStudentMark"]
+    ["getResults", "saveSubjectMark", "getSubjectWindows", "setSubjectOpen", "getAllMarks", "setStudentMark",
+      "getContent", "addContentItem", "deleteContentItem", "setWeeklyTimetable", "clearWeeklyTimetable", "uploadContentFile"]
       .every(name => code.includes(`call("${name}")`)));
 }
 
 /* ---- a fake Supabase client ---- */
 function fakeClient({ accounts = {}, profiles = {}, failWith = null, rpcResults = {}, windows = [{ assessment: "CT1", is_open: false }, { assessment: "CT2", is_open: false }], subjectWindows = [{ assessment: "CT1", course: "Physics", is_open: true }, { assessment: "CT2", course: "Physics", is_open: false }] } = {}) {
-  const calls = { signIn: [], update: [], signOut: 0, rpc: [] };
+  const calls = { signIn: [], update: [], signOut: 0, rpc: [], uploads: [] };
   let session = null;
   const listeners = [];
   const client = {
     calls,
+    storage: {
+      from(bucket) {
+        return {
+          async upload(path, file, options) {
+            calls.uploads.push({ bucket, path, file, options });
+            return { data: { path }, error: null };
+          },
+          getPublicUrl(path) {
+            return { data: { publicUrl: `https://example.supabase.co/storage/v1/object/public/${bucket}/${path}` } };
+          },
+        };
+      },
+    },
     auth: {
       async signInWithPassword({ email, password }) {
         calls.signIn.push(email);
@@ -90,14 +174,6 @@ function fakeClient({ accounts = {}, profiles = {}, failWith = null, rpcResults 
   };
   return client;
 }
-const world = () => ({
-  accounts: { "pilot0001@iceb.local": { id: "u1", password: "Temp-1234" }, "pilot0002@iceb.local": { id: "u2", password: "Temp-5678" } },
-  profiles: {
-    u1: { roll_no: "PILOT0001", display_name: null, must_change_password: true, created_at: "2026-10-12T00:00:00Z" },
-    u2: { roll_no: "PILOT0002", display_name: "Ravi", must_change_password: false, created_at: "2026-10-12T00:00:00Z" },
-  },
-});
-
 console.log("assessment configuration + form validation");
 {
   const total = assessment => assessmentCourses(assessment).reduce((sum, course) => sum + course.max, 0);
@@ -790,6 +866,52 @@ console.log("browser-only subject-wise result portal");
     badDemoEdit instanceof AuthError && unknownDemoEdit instanceof AuthError
       && clearedPhysics.stages[0].score === null && clearedPhysics.stages[0].studentCount === 2
       && clearedPhysics.stages[0].median === 12.5);
+
+  if (previousStorage) Object.defineProperty(globalThis, "localStorage", previousStorage);
+  else delete globalThis.localStorage;
+}
+
+console.log("browser-only content publishing");
+{
+  const storage = new Map();
+  const previousStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+    getItem: key => storage.has(key) ? storage.get(key) : null,
+    setItem: (key, value) => storage.set(key, String(value)),
+    removeItem: key => storage.delete(key),
+  } });
+  storage.set("iceb-auth-users-v2", JSON.stringify({
+    CR0001: { id: "content-cr", name: "CR", rollNo: "CR0001", role: "cr" },
+    CDEMO1: { id: "content-s", name: "Student", rollNo: "CDEMO1", role: "student" },
+  }));
+  const as = id => storage.set("iceb-auth-session-v2", JSON.stringify({ userId: id }));
+
+  as("content-cr");
+  await mockProvider.addContentItem("announcement", { title: "Hello", body: "Body", date: "2026-12-12", tag: "academic", pinned: false });
+  const noteId = await mockProvider.addContentItem("note", { semester: "Semester 1", subject: "Physics", title: "Unit 1", type: "pyq", url: "https://example.com/a.pdf" });
+  await mockProvider.addContentItem("link", { name: "MIS", group: "Academics", url: "https://misreg.nitt.edu/" });
+  await mockProvider.setWeeklyTimetable({ Monday: [{ course: "Physics", start: "09:20", end: "10:10" }], Tuesday: [], Wednesday: [], Thursday: [], Friday: [], Saturday: [], Sunday: [] });
+  const published = await mockProvider.getContent();
+  ok("demo CR publishes announcements, notes, links and a timetable",
+    published.initialized === true && published.announcements.length === 1 && published.notes.length === 1
+      && published.links.length === 1 && published.timetable.Monday[0].course === "Physics");
+
+  as("content-s");
+  const studentAdd = await rejects(() => mockProvider.addContentItem("link", { name: "x", group: "g", url: "https://example.com" }));
+  const studentDelete = await rejects(() => mockProvider.deleteContentItem("note", noteId));
+  const studentTimetable = await rejects(() => mockProvider.setWeeklyTimetable({ Monday: [], Tuesday: [], Wednesday: [], Thursday: [], Friday: [], Saturday: [], Sunday: [] }));
+  const studentRead = await mockProvider.getContent();
+  ok("demo students can read content but cannot publish, delete or change the timetable",
+    studentAdd instanceof AuthError && studentDelete instanceof AuthError && studentTimetable instanceof AuthError
+      && studentRead.notes.length === 1);
+
+  as("content-cr");
+  await mockProvider.deleteContentItem("note", noteId);
+  const afterDelete = await mockProvider.getContent();
+  const upload = await rejects(() => mockProvider.uploadContentFile({ name: "a.pdf", size: 10, type: "application/pdf" }, "notes"));
+  ok("demo delete removes only the selected item and file uploads ask for the live backend",
+    afterDelete.notes.length === 0 && afterDelete.announcements.length === 1
+      && upload instanceof AuthError && /live Supabase backend/.test(upload.message));
 
   if (previousStorage) Object.defineProperty(globalThis, "localStorage", previousStorage);
   else delete globalThis.localStorage;

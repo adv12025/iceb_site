@@ -320,6 +320,102 @@ export function createSupabaseProvider(client) {
     if (error) throw mapError(error, "Could not save this student mark. Nothing was changed; please try again.");
   }
 
+  /* ---- online content publishing (0012) ---- */
+  const CONTENT_KINDS = new Set(["note", "announcement", "link", "archive"]);
+
+  async function getContent() {
+    const { data, error } = await client.rpc("get_public_content");
+    if (error) throw mapError(error, "Could not load the site content. Please try again.");
+    return data;
+  }
+
+  async function addContentItem(kind, item) {
+    if (!CONTENT_KINDS.has(kind) || !item || typeof item !== "object" || Array.isArray(item)) {
+      throw new AuthError(CODES.INVALID, "Choose valid content before saving.");
+    }
+    const { data, error } = await client.rpc("add_content_item", { p_kind: kind, p_data: item });
+    if (error?.code === "42501") throw new AuthError(CODES.INVALID, "Only an active class rep can publish content.");
+    if (error?.code === "22023") throw new AuthError(CODES.INVALID, error.message || "Check the fields and try again. Nothing was published.");
+    if (error) throw mapError(error, "Could not publish this content. Nothing was changed; please try again.");
+    return data;
+  }
+
+  async function deleteContentItem(kind, itemId) {
+    if (!CONTENT_KINDS.has(kind) || typeof itemId !== "string") {
+      throw new AuthError(CODES.INVALID, "Choose valid content to delete.");
+    }
+    const { error } = await client.rpc("delete_content_item", { p_kind: kind, p_id: itemId });
+    if (error?.code === "42501") throw new AuthError(CODES.INVALID, "Only an active class rep can delete content.");
+    if (error) throw mapError(error, "Could not delete this content. Nothing was changed; please try again.");
+  }
+
+  async function setWeeklyTimetable(timetable) {
+    if (!timetable || typeof timetable !== "object" || Array.isArray(timetable)) {
+      throw new AuthError(CODES.INVALID, "Choose a valid timetable.");
+    }
+    const { error } = await client.rpc("set_weekly_timetable", { p_timetable: timetable });
+    if (error?.code === "42501") throw new AuthError(CODES.INVALID, "Only an active class rep can change the timetable.");
+    if (error?.code === "22023") throw new AuthError(CODES.INVALID, error.message || "Check the timetable and try again. Nothing was changed.");
+    if (error) throw mapError(error, "Could not save the timetable. Nothing was changed; please try again.");
+  }
+
+  async function clearWeeklyTimetable() {
+    const { error } = await client.rpc("clear_weekly_timetable");
+    if (error?.code === "42501") throw new AuthError(CODES.INVALID, "Only an active class rep can change the timetable.");
+    if (error) throw mapError(error, "Could not reset the timetable. Nothing was changed; please try again.");
+  }
+
+  const UPLOAD_TYPES = new Set([
+    "application/pdf",
+    "application/vnd.ms-powerpoint",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "image/png",
+    "image/jpeg",
+    "image/webp",
+  ]);
+  const UPLOAD_EXTENSIONS = {
+    pdf: "application/pdf",
+    ppt: "application/vnd.ms-powerpoint",
+    pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    doc: "application/msword",
+    docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    png: "image/png",
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    webp: "image/webp",
+  };
+
+  async function uploadContentFile(file, folder = "notes") {
+    if (!file || typeof file.size !== "number" || file.size <= 0) {
+      throw new AuthError(CODES.INVALID, "Choose a file to upload.");
+    }
+    if (folder !== "notes" && folder !== "archive") {
+      throw new AuthError(CODES.INVALID, "Choose a valid upload folder.");
+    }
+    if (file.size > 50 * 1024 * 1024) {
+      throw new AuthError(CODES.INVALID, "File is too large (max 50 MB).");
+    }
+    const name = String(file.name || "file");
+    const extension = name.split(".").pop().toLowerCase();
+    const type = UPLOAD_TYPES.has(file.type) ? file.type : UPLOAD_EXTENSIONS[extension];
+    if (!type) {
+      throw new AuthError(CODES.INVALID, "Use a PDF, PowerPoint, Word document or image.");
+    }
+    const safe = name.replace(/[^\w.\- ]+/g, "_").replace(/\s+/g, "_").slice(-120);
+    const path = `${folder}/${Date.now().toString(36)}_${safe}`;
+    const bucket = client.storage.from("content");
+    const { error } = await bucket.upload(path, file, { contentType: type, upsert: false });
+    if (error?.code === "42501" || error?.statusCode === "403" || error?.status === 403) {
+      throw new AuthError(CODES.INVALID, "Only an active class rep can upload files.");
+    }
+    if (error) throw mapError(error, "Could not upload this file. Please try again.");
+    const { data } = bucket.getPublicUrl(path);
+    if (!data?.publicUrl) throw new AuthError(CODES.UNAVAILABLE, "The file uploaded but its public URL is unavailable. Reload and check the content list.");
+    return data.publicUrl;
+  }
+
   /* Personal club pins: both RPCs derive the account from the verified session.
      Only canonical club IDs cross this boundary; no leaderboard or user data. */
   async function getClubPins() {
@@ -357,5 +453,5 @@ export function createSupabaseProvider(client) {
     return () => data.subscription.unsubscribe();
   }
 
-  return { name: "supabase", getSession, signIn, signOut, changePassword, updateDisplayName, requestPasswordReset, signUp, listUsers, resetPassword, createUser, setMustChange, getSessionAttendance, saveSessionAttendance, addExtraClass, deleteExtraClass, cancelClass, deleteCancellation, getAssessmentResult, submitAssessmentMarks, getAssessmentWindows, setAssessmentOpen, getAssessmentConfig, updateAssessmentCourses, getResults, saveSubjectMark, getSubjectWindows, setSubjectOpen, getAllMarks, setStudentMark, getClubPins, toggleClubPin, onChange };
+  return { name: "supabase", getSession, signIn, signOut, changePassword, updateDisplayName, requestPasswordReset, signUp, listUsers, resetPassword, createUser, setMustChange, getSessionAttendance, saveSessionAttendance, addExtraClass, deleteExtraClass, cancelClass, deleteCancellation, getAssessmentResult, submitAssessmentMarks, getAssessmentWindows, setAssessmentOpen, getAssessmentConfig, updateAssessmentCourses, getResults, saveSubjectMark, getSubjectWindows, setSubjectOpen, getAllMarks, setStudentMark, getContent, addContentItem, deleteContentItem, setWeeklyTimetable, clearWeeklyTimetable, uploadContentFile, getClubPins, toggleClubPin, onChange };
 }
