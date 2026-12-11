@@ -25,11 +25,10 @@ on conflict (id) do update
       file_size_limit = excluded.file_size_limit,
       allowed_mime_types = excluded.allowed_mime_types;
 
+-- Public bucket URLs work without a SELECT policy. Deliberately do NOT add a
+-- public SELECT policy: that would let anyone list every uploaded file path.
+-- Only the exact public URL a page already links to is readable.
 drop policy if exists "content public read" on storage.objects;
-create policy "content public read"
-  on storage.objects
-  for select
-  using (bucket_id = 'content');
 
 drop policy if exists "content CR upload" on storage.objects;
 create policy "content CR upload"
