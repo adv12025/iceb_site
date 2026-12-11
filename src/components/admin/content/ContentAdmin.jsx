@@ -401,6 +401,27 @@ export default function ContentAdmin() {
 
   useEffect(() => { reload(); }, [reload]);
 
+  /* One option per semester+subject, even after the same subject has many notes
+     or the built-in and database copies overlap. Duplicate React keys here
+     caused the "two children with the same key" warning. */
+  const subjectOptions = useMemo(() => {
+    const map = new Map();
+    for (const semester of NOTES) {
+      for (const subject of semester.subjects) {
+        map.set(`${semester.semester}\u0000${subject.name}`, subject.name);
+      }
+    }
+    for (const note of content?.notes || []) {
+      map.set(`${note.semester}\u0000${note.subject}`, note.subject);
+    }
+    return [...map.entries()].map(([key, name]) => ({ key, name }));
+  }, [content?.notes]);
+
+  const semesterOptions = useMemo(() => [...new Set([
+    ...NOTES.map(semester => semester.semester),
+    ...(content?.notes || []).map(note => note.semester),
+  ].filter(Boolean))], [content?.notes]);
+
   const notify = (message, bad = false) => {
     if (bad) { setError(message); setNotice(""); }
     else { setNotice(message); setError(""); }
@@ -449,9 +470,9 @@ export default function ContentAdmin() {
         <p className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-mute">Content is unavailable. Apply migration 0012, then refresh.</p>
       )}
 
-      <datalist id="content-semesters">{[...new Set(NOTES.map(semester => semester.semester))].map(semester => <option key={semester} value={semester} />)}</datalist>
-      <datalist id="content-subjects">{content?.notes?.map(note => <option key={`${note.semester}${note.subject}`} value={note.subject} />)}{NOTES.flatMap(semester => semester.subjects.map(subject => <option key={`${semester.semester}${subject.name}`} value={subject.name} />))}</datalist>
-      <datalist id="content-groups">{[...new Set([...LINKS.map(link => link.group), ...(content?.links || []).map(link => link.group)])].filter(Boolean).map(group => <option key={group} value={group} />)}</datalist>
+      <datalist id="content-semesters">{semesterOptions.map(semester => <option key={semester} value={semester} />)}</datalist>
+      <datalist id="content-subjects">{subjectOptions.map(subject => <option key={subject.key} value={subject.name} />)}</datalist>
+      <datalist id="content-groups">{[...new Set([...LINKS.map(link => link.group), ...(content?.links || []).map(link => link.group)].filter(Boolean))].map(group => <option key={group} value={group} />)}</datalist>
     </div>
   );
 }
