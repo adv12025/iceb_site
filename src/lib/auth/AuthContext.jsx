@@ -47,6 +47,8 @@ export function AuthProvider({ children }) {
     resetUserPassword: (rollNo) => auth.resetPassword(rollNo),
     createUser: (rollNo, password, name) => auth.createUser(rollNo, password, name),
     setMustChange: (rollNo, flag) => auth.setMustChange(rollNo, flag),
+    setStudentRole: (rollNo, role) => auth.setStudentRole(rollNo, role),
+    setStudentActive: (rollNo, isActive) => auth.setStudentActive(rollNo, isActive),
     getSessionAttendance: sessionId => auth.getSessionAttendance(sessionId),
     saveSessionAttendance: (sessionId, absentUserIds) => auth.saveSessionAttendance(sessionId, absentUserIds),
     addExtraClass: input => auth.addExtraClass(input),

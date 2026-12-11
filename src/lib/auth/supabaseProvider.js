@@ -32,9 +32,12 @@ function mapError(err, fallback = "Something went wrong. Please try again.") {
 export function createSupabaseProvider(client) {
   /* The student's profile row (database rules let a student read only their own). Roll number, optional nickname, forced-change flag. */
   async function loadUser(authUser) {
-    const { data, error } = await client.from("profiles").select("roll_no, display_name, role, must_change_password, created_at").eq("id", authUser.id).maybeSingle();
+    const { data, error } = await client.from("profiles").select("roll_no, display_name, role, must_change_password, created_at, is_active").eq("id", authUser.id).maybeSingle();
     if (error) throw mapError(error);
     if (!data) return null;                         // logged in but no profile: not one of our students
+    if (data.is_active === false) {
+      throw new AuthError(CODES.UNAVAILABLE, "This account has been disabled by the class rep.");
+    }
     return {
       id: authUser.id,
       name: data.display_name || data.roll_no,      // no real names are stored online: nickname if the student set one, else the roll number
@@ -53,7 +56,10 @@ export function createSupabaseProvider(client) {
       const user = await loadUser(data.session.user);
       if (!user) await client.auth.signOut();
       return user;
-    } catch { return null; }
+    } catch {
+      await client.auth.signOut().catch(() => {});
+      return null;
+    }
   }
 
   async function signIn(input) {
@@ -61,7 +67,13 @@ export function createSupabaseProvider(client) {
     if (Object.keys(errs).length) throw firstError(errs);
     const { data, error } = await client.auth.signInWithPassword({ email: emailFor(input.rollNo), password: input.password });
     if (error) throw mapError(error);
-    const user = await loadUser(data.user);
+    let user;
+    try {
+      user = await loadUser(data.user);
+    } catch (reason) {
+      await client.auth.signOut().catch(() => {});
+      throw reason;
+    }
     if (!user) { await client.auth.signOut(); throw new AuthError(CODES.BAD_CREDENTIALS, "Roll number or password is incorrect."); }
     return user;
   }
@@ -115,13 +127,55 @@ export function createSupabaseProvider(client) {
     throw new AuthError(CODES.INVALID, "Sign-up is closed. Ask your CR for an account.");
   }
 
-  /* CR tools need the service_role key, which never goes in the browser. Run them from your own computer instead:
-     node backend/scripts/create-students.mjs --reset <rollNo>    (one password reset)
-     node backend/scripts/create-students.mjs --apply              (create accounts from roster) */
-  async function listUsers() { throw new AuthError(CODES.UNAVAILABLE, "Admin tools run from your computer: use backend/scripts/create-students.mjs"); }
-  async function resetPassword(rollNo) { throw new AuthError(CODES.UNAVAILABLE, "Admin tools run from your computer: use backend/scripts/create-students.mjs --reset <rollNo>"); }
-  async function createUser(rollNo, password, name) { throw new AuthError(CODES.UNAVAILABLE, "Admin tools run from your computer: use backend/scripts/create-students.mjs --apply"); }
-  async function setMustChange(rollNo, flag) { throw new AuthError(CODES.UNAVAILABLE, "Admin tools run from your computer: use backend/scripts/create-students.mjs --reset <rollNo>"); }
+  /* Account administration is DB-level for roles/access. Password creation and
+     reset still need the Auth admin API, which is done by the local script. */
+  async function listUsers() {
+    const { data, error } = await client.rpc("list_students");
+    if (error?.code === "42501") throw new AuthError(CODES.INVALID, "Only an active class rep can list accounts.");
+    if (error) throw mapError(error, "Could not load the student accounts. Please try again.");
+    return (Array.isArray(data) ? data : []).map(row => ({
+      rollNo: typeof row.rollNo === "string" ? row.rollNo : "",
+      name: typeof row.name === "string" && row.name ? row.name : (typeof row.rollNo === "string" ? row.rollNo : ""),
+      role: row.role === "cr" ? "cr" : "student",
+      isActive: row.isActive === true,
+      mustChangePassword: row.mustChangePassword === true,
+    })).filter(row => row.rollNo).sort((a, b) => a.rollNo.localeCompare(b.rollNo));
+  }
+
+  const validRoll = rollNo => {
+    const roll = String(rollNo ?? "").trim();
+    return roll && roll.length <= 40 && !/[\u0000-\u001f\u007f]/.test(roll) ? roll : "";
+  };
+
+  async function setStudentRole(rollNo, role) {
+    const roll = validRoll(rollNo);
+    if (!roll || (role !== "student" && role !== "cr")) throw new AuthError(CODES.INVALID, "Choose a valid account and role.");
+    const { error } = await client.rpc("set_student_role", { p_roll_no: roll, p_role: role });
+    if (error?.code === "42501") throw new AuthError(CODES.INVALID, "Only an active class rep can change roles.");
+    if (error?.code === "22023") throw new AuthError(CODES.INVALID, error.message || "Check the account and role. Nothing was changed.");
+    if (error) throw mapError(error, "Could not change this role. Nothing was changed; please try again.");
+  }
+
+  async function setStudentActive(rollNo, isActive) {
+    const roll = validRoll(rollNo);
+    if (!roll || typeof isActive !== "boolean") throw new AuthError(CODES.INVALID, "Choose a valid account and access state.");
+    const { error } = await client.rpc("set_student_active", { p_roll_no: roll, p_active: isActive });
+    if (error?.code === "42501") throw new AuthError(CODES.INVALID, "Only an active class rep can change access.");
+    if (error?.code === "22023") throw new AuthError(CODES.INVALID, error.message || "Check the account. Nothing was changed.");
+    if (error) throw mapError(error, "Could not change this account's access. Nothing was changed; please try again.");
+  }
+
+  async function setMustChange(rollNo, flag) {
+    const roll = validRoll(rollNo);
+    if (!roll || typeof flag !== "boolean") throw new AuthError(CODES.INVALID, "Choose a valid account.");
+    const { error } = await client.rpc("set_student_must_change", { p_roll_no: roll, p_must_change: flag });
+    if (error?.code === "42501") throw new AuthError(CODES.INVALID, "Only an active class rep can change the password flag.");
+    if (error?.code === "22023") throw new AuthError(CODES.INVALID, error.message || "Check the account. Nothing was changed.");
+    if (error) throw mapError(error, "Could not update the password flag. Nothing was changed; please try again.");
+  }
+
+  async function resetPassword(rollNo) { throw new AuthError(CODES.UNAVAILABLE, "Password resets run from your computer: backend/scripts/create-students.mjs --reset <rollNo>"); }
+  async function createUser(rollNo, password, name) { throw new AuthError(CODES.UNAVAILABLE, "Account creation runs from your computer: backend/scripts/create-students.mjs --apply"); }
 
   /* Official attendance RPCs repeat the CR check inside Postgres. Private
      self-service marks are never returned by the roster read. */
@@ -453,5 +507,5 @@ export function createSupabaseProvider(client) {
     return () => data.subscription.unsubscribe();
   }
 
-  return { name: "supabase", getSession, signIn, signOut, changePassword, updateDisplayName, requestPasswordReset, signUp, listUsers, resetPassword, createUser, setMustChange, getSessionAttendance, saveSessionAttendance, addExtraClass, deleteExtraClass, cancelClass, deleteCancellation, getAssessmentResult, submitAssessmentMarks, getAssessmentWindows, setAssessmentOpen, getAssessmentConfig, updateAssessmentCourses, getResults, saveSubjectMark, getSubjectWindows, setSubjectOpen, getAllMarks, setStudentMark, getContent, addContentItem, deleteContentItem, setWeeklyTimetable, clearWeeklyTimetable, uploadContentFile, getClubPins, toggleClubPin, onChange };
+  return { name: "supabase", getSession, signIn, signOut, changePassword, updateDisplayName, requestPasswordReset, signUp, listUsers, resetPassword, createUser, setMustChange, setStudentRole, setStudentActive, getSessionAttendance, saveSessionAttendance, addExtraClass, deleteExtraClass, cancelClass, deleteCancellation, getAssessmentResult, submitAssessmentMarks, getAssessmentWindows, setAssessmentOpen, getAssessmentConfig, updateAssessmentCourses, getResults, saveSubjectMark, getSubjectWindows, setSubjectOpen, getAllMarks, setStudentMark, getContent, addContentItem, deleteContentItem, setWeeklyTimetable, clearWeeklyTimetable, uploadContentFile, getClubPins, toggleClubPin, onChange };
 }

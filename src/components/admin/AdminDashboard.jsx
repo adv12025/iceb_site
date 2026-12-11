@@ -12,7 +12,7 @@ import { cx } from "@/components/ui";
 
 /* Admin dashboard: official daily attendance plus the existing account tools. CR only. */
 export default function AdminDashboard({ user, onSignOut, timetable, changes, extraItems, cancellations, extrasLoading, extrasError, onExtrasChanged }) {
-  const { listUsers, resetUserPassword, createUser, setMustChange } = useAuth();
+  const { listUsers, createUser, setMustChange, setStudentRole, setStudentActive } = useAuth();
   const [tab, setTab] = useState("attendance");
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -40,16 +40,44 @@ export default function AdminDashboard({ user, onSignOut, timetable, changes, ex
   const notify = (type, text) => { setNotice({ type, text }); setTimeout(() => setNotice(null), 6000); };
 
   const handleReset = async (rollNo) => {
-    setResetBusy(s => new Set(s).add(rollNo));
+    const command = `cd C:\\Users\\Aditya\\ice-b-hub-next\\backend\nnode scripts\\create-students.mjs --reset ${rollNo}`;
+    try {
+      await navigator.clipboard.writeText(command);
+      notify("ok", `Reset command copied for ${rollNo}. Run it in PowerShell on your PC; it prints a new temporary password.`);
+    } catch {
+      notify("error", `Run this in PowerShell on your PC: ${command.replace(/\n/g, " && ")}`);
+    }
+  };
+
+  const handleRole = async (student) => {
+    const makeCR = student.role !== "cr";
+    if (!confirm(`${makeCR ? "Make" : "Remove class rep from"} ${student.rollNo}? ${makeCR ? "They will get every admin tool." : "They will lose all admin access."}`)) return;
+    setResetBusy(s => new Set(s).add(student.rollNo));
     setNotice(null);
     try {
-      const result = await resetUserPassword(rollNo);
-      notify("ok", `Temporary password for ${result.rollNo}: <b>${result.tempPassword}</b>. Send it privately — they must choose their own on next login.`);
+      await setStudentRole(student.rollNo, makeCR ? "cr" : "student");
+      notify("ok", `${student.rollNo} is now ${makeCR ? "a class rep" : "a student"}.`);
       await load();
     } catch (e) {
-      notify("error", e.message || "Reset failed.");
+      notify("error", e.message || "Could not change this role.");
     } finally {
-      setResetBusy(s => { const n = new Set(s); n.delete(rollNo); return n; });
+      setResetBusy(s => { const n = new Set(s); n.delete(student.rollNo); return n; });
+    }
+  };
+
+  const handleActive = async (student) => {
+    const enable = !student.isActive;
+    if (!confirm(`${enable ? "Enable" : "Disable"} access for ${student.rollNo}? ${enable ? "They can log in again." : "They will be blocked immediately and signed out on their next refresh."}`)) return;
+    setResetBusy(s => new Set(s).add(student.rollNo));
+    setNotice(null);
+    try {
+      await setStudentActive(student.rollNo, enable);
+      notify("ok", `${student.rollNo} access is now ${enable ? "enabled" : "disabled"}.`);
+      await load();
+    } catch (e) {
+      notify("error", e.message || "Could not change this account's access.");
+    } finally {
+      setResetBusy(s => { const n = new Set(s); n.delete(student.rollNo); return n; });
     }
   };
 
@@ -80,12 +108,11 @@ export default function AdminDashboard({ user, onSignOut, timetable, changes, ex
         <div className="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <h1 className="text-lg font-bold text-ink">Admin panel</h1>
-            <p className="text-sm text-mute">Class rep: <b>{user.name}</b> ({user.rollNo}){tab === "accounts" && ` · ${students.length} student${students.length !== 1 ? "s" : ""}`}</p>
+            <p className="text-sm text-mute">Class rep: <b>{user.name}</b> ({user.rollNo}){tab === "accounts" && ` · ${students.length} account${students.length !== 1 ? "s" : ""}`}</p>
           </div>
           <div className="flex flex-wrap gap-2">
             {tab === "accounts" && (
               <>
-                <button onClick={() => setShowCreate(true)} className="rounded-xl border border-line bg-solid px-3.5 py-2 text-sm font-semibold text-accent hover:bg-soft">+ New student</button>
                 <button onClick={load} className="rounded-xl border border-line bg-solid px-3.5 py-2 text-sm font-semibold text-accent hover:bg-soft">Refresh</button>
               </>
             )}
@@ -124,19 +151,29 @@ export default function AdminDashboard({ user, onSignOut, timetable, changes, ex
             {loading && <div className="rounded-xl border border-line bg-card p-6 text-center text-sm text-mute">Loading students…</div>}
 
             {!loading && students.length === 0 && (
-              <div className="rounded-xl border border-line bg-card p-6 text-center text-sm text-mute">No students yet. Create your first account below.</div>
+              <div className="rounded-xl border border-line bg-card p-6 text-center text-sm text-mute">No accounts yet. Create accounts with the PC script: <code>backend/scripts/create-students.mjs</code>.</div>
             )}
 
             {!loading && students.length > 0 && (
               <div className="space-y-2">
                 {students.map(s => (
-                  <StudentCard key={s.rollNo} student={s} onReset={() => handleReset(s.rollNo)}
-                    onForceChange={(flag) => handleForceChange(s.rollNo, flag)} busy={resetBusy.has(s.rollNo)} />
+                  <StudentCard
+                    key={s.rollNo}
+                    student={s}
+                    isSelf={s.rollNo === user.rollNo}
+                    onReset={() => handleReset(s.rollNo)}
+                    onForceChange={(flag) => handleForceChange(s.rollNo, flag)}
+                    onRole={() => handleRole(s)}
+                    onActive={() => handleActive(s)}
+                    busy={resetBusy.has(s.rollNo)}
+                  />
                 ))}
               </div>
             )}
 
-            {showCreate && <CreateStudentForm onDone={handleCreate} onCancel={() => setShowCreate(false)} className="mt-4" />}
+            <p className="mt-4 text-xs leading-relaxed text-mute">
+              Role and access changes are live. Disabled accounts are blocked immediately and signed out on their next page load. New accounts and password resets still run from the PC script because they need the secret key.
+            </p>
           </div>
         )}
       </div>

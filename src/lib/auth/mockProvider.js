@@ -156,7 +156,7 @@ async function requireCR() {
 /* List every account (public info only - never the hash). CR only. */
 async function listUsers() {
   await requireCR();
-  return Object.values(read(USERS, {})).map(publicUser);
+  return Object.values(read(USERS, {})).map(user => ({ ...publicUser(user), isActive: user.isActive !== false }));
 }
 
 /* CR resets a student's password: random temp password, forced change on next login. CR only. */
@@ -195,6 +195,30 @@ async function setMustChange(rollNo, flag) {
   const updated = { ...u, mustChange: !!flag };
   write(USERS, { ...users, [roll]: updated });
   return publicUser(updated);
+}
+
+/* CR promotes/demotes another account. CR only; self changes are refused. */
+async function setStudentRole(rollNo, role) {
+  const me = await requireCR();
+  if (role !== "student" && role !== "cr") throw new AuthError(CODES.INVALID, "Choose a valid role.");
+  const roll = normRoll(rollNo);
+  if (roll === me.rollNo) throw new AuthError(CODES.INVALID, "You cannot change your own role.");
+  const users = read(USERS, {});
+  const u = users[roll];
+  if (!u) throw new AuthError(CODES.INVALID, "No account for that roll number.");
+  write(USERS, { ...users, [roll]: { ...u, role } });
+}
+
+/* CR disables/re-enables another account. CR only; self changes are refused. */
+async function setStudentActive(rollNo, isActive) {
+  const me = await requireCR();
+  if (typeof isActive !== "boolean") throw new AuthError(CODES.INVALID, "Choose a valid access state.");
+  const roll = normRoll(rollNo);
+  if (roll === me.rollNo) throw new AuthError(CODES.INVALID, "You cannot change your own access.");
+  const users = read(USERS, {});
+  const u = users[roll];
+  if (!u) throw new AuthError(CODES.INVALID, "No account for that roll number.");
+  write(USERS, { ...users, [roll]: { ...u, isActive } });
 }
 
 /* Demo equivalent of the two official-attendance RPCs. The central record stores
@@ -690,4 +714,4 @@ function onChange(callback) {
   return () => removeEventListener("storage", handler);
 }
 
-export const mockProvider = { name: "mock (this browser only)", getSession, signIn, signOut, changePassword, updateDisplayName, requestPasswordReset, signUp, listUsers, resetPassword, createUser, setMustChange, getSessionAttendance, saveSessionAttendance, addExtraClass, deleteExtraClass, cancelClass, deleteCancellation, getAssessmentResult, submitAssessmentMarks, getAssessmentWindows, setAssessmentOpen, getAssessmentConfig, updateAssessmentCourses, getResults, saveSubjectMark, getSubjectWindows, setSubjectOpen, getAllMarks, setStudentMark, getContent, addContentItem, deleteContentItem, setWeeklyTimetable, clearWeeklyTimetable, uploadContentFile, getClubPins, toggleClubPin, onChange };
+export const mockProvider = { name: "mock (this browser only)", getSession, signIn, signOut, changePassword, updateDisplayName, requestPasswordReset, signUp, listUsers, resetPassword, createUser, setMustChange, setStudentRole, setStudentActive, getSessionAttendance, saveSessionAttendance, addExtraClass, deleteExtraClass, cancelClass, deleteCancellation, getAssessmentResult, submitAssessmentMarks, getAssessmentWindows, setAssessmentOpen, getAssessmentConfig, updateAssessmentCourses, getResults, saveSubjectMark, getSubjectWindows, setSubjectOpen, getAllMarks, setStudentMark, getContent, addContentItem, deleteContentItem, setWeeklyTimetable, clearWeeklyTimetable, uploadContentFile, getClubPins, toggleClubPin, onChange };

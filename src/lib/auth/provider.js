@@ -21,6 +21,7 @@ function lazy(load) {
     getSession: call("getSession"), signIn: call("signIn"), signOut: call("signOut"),
     changePassword: call("changePassword"), updateDisplayName: call("updateDisplayName"), requestPasswordReset: call("requestPasswordReset"), signUp: call("signUp"),
     listUsers: call("listUsers"), resetPassword: call("resetPassword"), createUser: call("createUser"), setMustChange: call("setMustChange"),
+    setStudentRole: call("setStudentRole"), setStudentActive: call("setStudentActive"),
     getSessionAttendance: call("getSessionAttendance"), saveSessionAttendance: call("saveSessionAttendance"),
     addExtraClass: call("addExtraClass"), deleteExtraClass: call("deleteExtraClass"),
     cancelClass: call("cancelClass"), deleteCancellation: call("deleteCancellation"),

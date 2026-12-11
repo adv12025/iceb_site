@@ -108,7 +108,8 @@ console.log("lazy provider forwarding");
   const code = readFileSync(join(src, "provider.js"), "utf8");
   ok("live lazy wrapper forwards every subject-portal method",
     ["getResults", "saveSubjectMark", "getSubjectWindows", "setSubjectOpen", "getAllMarks", "setStudentMark",
-      "getContent", "addContentItem", "deleteContentItem", "setWeeklyTimetable", "clearWeeklyTimetable", "uploadContentFile"]
+      "getContent", "addContentItem", "deleteContentItem", "setWeeklyTimetable", "clearWeeklyTimetable", "uploadContentFile",
+      "setStudentRole", "setStudentActive"]
       .every(name => code.includes(`call("${name}")`)));
 }
 
@@ -257,6 +258,59 @@ console.log("signIn");
   ok("rate limit -> friendly 'too many attempts'", e.code === CODES.UNAVAILABLE && /Too many/.test(e.message));
   e = await rejects(() => createSupabaseProvider(fakeClient({ ...world(), failWith: { name: "AuthRetryableFetchError", message: "Failed to fetch" } })).signIn({ rollNo: "PILOT0001", password: "Temp-1234" }));
   ok("network failure -> 'cannot reach the server'", e.code === CODES.UNAVAILABLE && /Cannot reach/.test(e.message));
+}
+
+console.log("account access controls");
+{
+  const rows = [
+    { rollNo: "110126001", name: null, role: "cr", isActive: true, mustChangePassword: false, email: "must-not-leak" },
+    { rollNo: "110126002", name: "Ravi", role: "student", isActive: false, mustChangePassword: true, user_id: "must-not-leak" },
+  ];
+  const c = fakeClient({ ...world(), rpcResults: {
+    list_students: rows,
+    set_student_role: null,
+    set_student_active: null,
+    set_student_must_change: null,
+  } });
+  const p = createSupabaseProvider(c);
+  const users = await p.listUsers();
+  ok("account list maps public fields, keeps disabled rows and drops extras",
+    users.length === 2 && users[0].rollNo === "110126001" && users[0].role === "cr"
+      && users[1].isActive === false && users[1].name === "Ravi"
+      && !JSON.stringify(users).includes("must-not-leak"));
+
+  await p.setStudentRole(" 110126002 ", "cr");
+  const roleCall = c.calls.rpc.find(call => call.name === "set_student_role");
+  ok("role change sends the trimmed roll and exact role",
+    roleCall?.args.p_roll_no === "110126002" && roleCall.args.p_role === "cr" && Object.keys(roleCall.args).length === 2);
+  await p.setStudentActive("110126002", false);
+  const activeCall = c.calls.rpc.find(call => call.name === "set_student_active");
+  ok("access change sends the roll and boolean only",
+    activeCall?.args.p_roll_no === "110126002" && activeCall.args.p_active === false && Object.keys(activeCall.args).length === 2);
+  await p.setMustChange("110126002", true);
+  const flagCall = c.calls.rpc.find(call => call.name === "set_student_must_change");
+  ok("forced-change update sends the roll and boolean only",
+    flagCall?.args.p_roll_no === "110126002" && flagCall.args.p_must_change === true && Object.keys(flagCall.args).length === 2);
+
+  const before = c.calls.rpc.length;
+  const badRole = await rejects(() => p.setStudentRole("110126002", "admin"));
+  const badRoll = await rejects(() => p.setStudentActive("", false));
+  ok("invalid roles and rolls are refused before any RPC",
+    badRole instanceof AuthError && badRoll instanceof AuthError && c.calls.rpc.length === before);
+
+  const forbidden = await rejects(() => createSupabaseProvider(fakeClient({ ...world(), rpcResults: {
+    set_student_role: { data: null, error: { code: "42501", message: "only an active CR can change a role" } },
+  } })).setStudentRole("110126002", "cr"));
+  ok("a non-CR role change gets a safe class-rep message",
+    forbidden instanceof AuthError && /class rep/.test(forbidden.message) && !/only an active CR/.test(forbidden.message));
+
+  const w = world();
+  w.accounts["disabled1@iceb.local"] = { id: "u3", password: "Temp-9012" };
+  w.profiles.u3 = { roll_no: "DISABLED1", display_name: null, must_change_password: false, created_at: "2026-10-12T00:00:00Z", is_active: false };
+  const disabledClient = fakeClient(w);
+  const disabled = await rejects(() => createSupabaseProvider(disabledClient).signIn({ rollNo: "DISABLED1", password: "Temp-9012" }));
+  ok("a disabled account cannot log in and is signed out",
+    disabled instanceof AuthError && /disabled/.test(disabled.message) && disabledClient.calls.signOut === 1);
 }
 
 console.log("changePassword (forced first change)");
