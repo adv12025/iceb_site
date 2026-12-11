@@ -174,12 +174,19 @@ export const myProvider = {
   deleteCancellation(id),                       // -> void; restores matching schedule classes
 
   // Own-only private assessment results; no method accepts a target user ID:
-  getAssessmentResult(assessment),              // "CT1" | "CT2" | "ALL" -> independent own subject grades + form metadata
-  submitAssessmentMarks(assessment, marks, courses?), // exact active subject object; courses = latest result.courses
-  getAssessmentWindows(),                       // -> [{ assessment, isOpen }]
-  setAssessmentOpen(assessment, isOpen),        // active CR only -> void
+  getAssessmentResult(assessment),              // legacy: "CT1" | "CT2" | "ALL" -> own subject grades + form metadata
+  submitAssessmentMarks(assessment, marks, courses?), // legacy: exact active subject object
+  getAssessmentWindows(),                       // legacy: -> [{ assessment, isOpen }]
+  setAssessmentOpen(assessment, isOpen),        // legacy: active CR only -> void
   getAssessmentConfig(assessment),              // active CR only -> canonical active + inactive config rows
   updateAssessmentCourses(assessment, courses), // ordered [{ course, max_score }]; nonempty, active CR only -> void
+
+  // Subject-wise result portal (migration 0010); still no target user ID:
+  getResults(),                                 // -> { subjects: [{ course, short, stages[], total }] }
+  saveSubjectMark(assessment, course, score, maximum), // one subject mark; active subject window required -> void
+  getSubjectWindows(),                          // -> [{ assessment, course, isOpen }]
+  setSubjectOpen(assessment, course, isOpen),   // active CR only -> void
+  getAllMarks(),                                // active CR only -> [{ rollNo, marks: [{ assessment, course, score }] }]
 
   // Own-only personal club pins; never accepts a target user ID or returns aggregate/admin data:
   getClubPins(),                              // -> string[] containing only the caller's canonical club IDs
@@ -196,6 +203,9 @@ The club pin methods call **`get_my_club_pins()`** and **`toggle_club_pin(p_club
 The Supabase `getAssessmentResult` implementation calls **`get_my_subject_grades` with only `p_assessment`**. Its normalized response contains `assessment`, `isOpen`, and `subjects`; every subject has exactly `assessment`, `course`, `score`, `maximum`, `percentage`, `studentCount`, `classAverage`, `rank`, `tiedWithYou`, `othersWithScore`, and `grade`. Scores/ranks are competition-ranked within that subject's active-student completion cohort. Missing own marks remain `null`, never fake zeroes, percentages, ranks or grades. Class counts/averages still describe other completed submissions without exposing their identities or raw marks.
 
 For CT1/CT2, `marks` and `courses` are derived from those own subjects only: they preserve existing form prefill and current active maxima. ALL is read-only and does not synthesize stage prefill metadata. Legacy aggregate wrapper fields remain available to static callers but are `null` on new responses; **no total across subjects determines a rank or grade**. Cumulative subjects add only CT1 + CT2 scores for the same course when both stages are active, or use its single active stage. Each subject independently assigns S to the top 10%, A to the next 20%, B to the next 30%, and C to the remaining 40%; boundaries round up and boundary ties receive the higher grade. A normalized `D` is also permitted as a future fallback.
+
+The **current student UI and admin results panel use migration 0010 instead**: `getResults()` returns six subjects, each with `stages` (per-exam `score`, `maximum`, `isOpen`, `studentCount`, `average`, `median`) and a `total` (`score`, `maximum`, `complete`, `average`, `median`, `studentCount`). `saveSubjectMark` saves exactly one subject mark and requires that subject's window to be open; the CR toggles windows with `setSubjectOpen` and reads every student's roll-number-only marks through `getAllMarks`. Averages and medians use submitted marks only, blanks stay `null` (never zero), and no rank, grade or leaderboard exists. The legacy 0008 grade methods remain for their tests and older callers.
+
 
 `user` is exactly:
 `{ id, name, rollNo, email, role, createdAt, mustChangePassword }` (`role` is `"student"` or `"cr"`; `email` may be `""`; `mustChangePassword` is a boolean).

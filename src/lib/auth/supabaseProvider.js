@@ -10,7 +10,7 @@
 import { AuthError, CODES } from "./errors";
 import { normRoll, validateChangePassword, validateLogIn } from "./validate";
 import { normalizeCancellation, normalizeExtraClass, validateCancellation, validateExtraClass } from "../extraClasses";
-import { isAssessmentResult, isAssessmentStage, normalizeAssessmentConfig, normalizeAssessmentResult, validateAssessmentCourseSelection, validateAssessmentMarks } from "../assessment";
+import { isAssessmentResult, isAssessmentStage, isResultCourse, normalizeAllMarks, normalizeAssessmentConfig, normalizeAssessmentResult, normalizeResultPortal, normalizeSubjectWindows, validateAssessmentCourseSelection, validateAssessmentMarks, validateSubjectMark } from "../assessment";
 
 export const emailFor = roll => `${normRoll(roll).toLowerCase()}@iceb.local`;
 
@@ -245,6 +245,57 @@ export function createSupabaseProvider(client) {
     if (error) throw mapError(error, "Could not save assessment subjects. Nothing was changed; please try again.");
   }
 
+  /* ---- subject-wise result portal (0010) ---- */
+  async function getResults() {
+    const { data, error } = await client.rpc("get_my_result_portal");
+    if (error?.code === "42501") throw new AuthError(CODES.UNAVAILABLE, "Your active student profile could not be verified. Log in again or contact your CR.");
+    if (error) throw mapError(error, "Could not load your results. Please try again.");
+    return normalizeResultPortal(data);
+  }
+
+  async function saveSubjectMark(assessment, course, score, maximum) {
+    if (!isAssessmentStage(assessment) || !isResultCourse(course)) {
+      throw new AuthError(CODES.INVALID, "Choose a valid subject and exam before saving.");
+    }
+    const { valid, score: parsed, error: validationError } = validateSubjectMark(course, score, maximum);
+    if (!valid) throw new AuthError(CODES.INVALID, validationError);
+    const { error } = await client.rpc("submit_subject_mark", {
+      p_assessment: assessment, p_course: course, p_score: parsed,
+    });
+    if (error?.code === "42501") {
+      const closed = (error.message || "").toLowerCase().includes("closed");
+      throw new AuthError(CODES.INVALID, closed
+        ? `${course} ${assessment} submissions are closed. Reload your results; no marks were changed.`
+        : "Your active student profile could not be verified. Log in again or contact your CR.");
+    }
+    if (error?.code === "22023") throw new AuthError(CODES.INVALID, "Check this score and try again. No marks were changed.");
+    if (error) throw mapError(error, "Could not save this mark. Nothing was changed; please try again.");
+  }
+
+  async function getSubjectWindows() {
+    const { data, error } = await client.from("assessment_subject_windows").select("assessment,course,is_open");
+    if (error) throw mapError(error, "Could not load subject submission windows. Please reload and try again.");
+    return normalizeSubjectWindows(data);
+  }
+
+  async function setSubjectOpen(assessment, course, isOpen) {
+    if (!isAssessmentStage(assessment) || !isResultCourse(course) || typeof isOpen !== "boolean") {
+      throw new AuthError(CODES.INVALID, "Choose a valid subject window and open/closed state.");
+    }
+    const { error } = await client.rpc("set_subject_window", {
+      p_assessment: assessment, p_course: course, p_open: isOpen,
+    });
+    if (error?.code === "42501") throw new AuthError(CODES.INVALID, "Only an active class rep can open or close subject windows.");
+    if (error) throw mapError(error, "Could not update this subject window. Please reload and try again.");
+  }
+
+  async function getAllMarks() {
+    const { data, error } = await client.rpc("get_all_assessment_marks");
+    if (error?.code === "42501") throw new AuthError(CODES.INVALID, "Only an active class rep can see every student's marks.");
+    if (error) throw mapError(error, "Could not load the class marks. Please try again.");
+    return normalizeAllMarks(data);
+  }
+
   /* Personal club pins: both RPCs derive the account from the verified session.
      Only canonical club IDs cross this boundary; no leaderboard or user data. */
   async function getClubPins() {
@@ -282,5 +333,5 @@ export function createSupabaseProvider(client) {
     return () => data.subscription.unsubscribe();
   }
 
-  return { name: "supabase", getSession, signIn, signOut, changePassword, updateDisplayName, requestPasswordReset, signUp, listUsers, resetPassword, createUser, setMustChange, getSessionAttendance, saveSessionAttendance, addExtraClass, deleteExtraClass, cancelClass, deleteCancellation, getAssessmentResult, submitAssessmentMarks, getAssessmentWindows, setAssessmentOpen, getAssessmentConfig, updateAssessmentCourses, getClubPins, toggleClubPin, onChange };
+  return { name: "supabase", getSession, signIn, signOut, changePassword, updateDisplayName, requestPasswordReset, signUp, listUsers, resetPassword, createUser, setMustChange, getSessionAttendance, saveSessionAttendance, addExtraClass, deleteExtraClass, cancelClass, deleteCancellation, getAssessmentResult, submitAssessmentMarks, getAssessmentWindows, setAssessmentOpen, getAssessmentConfig, updateAssessmentCourses, getResults, saveSubjectMark, getSubjectWindows, setSubjectOpen, getAllMarks, getClubPins, toggleClubPin, onChange };
 }

@@ -14,7 +14,7 @@ import { AuthError, CODES } from "./errors";
 import { hashPassword, verifyPassword } from "./passwordHash";
 import { readOfficialAttendance, writeOfficialAttendance } from "../officialAttendance";
 import { normalizeCancellation, normalizeExtraClass, readDemoCancellations, readDemoExtraClasses, validateCancellation, validateExtraClass, writeDemoCancellations, writeDemoExtraClasses } from "../extraClasses";
-import { assessmentCourses, isAssessmentResult, isAssessmentStage, normalizeAssessmentConfig, normalizeAssessmentResult, validateAssessmentCourseSelection, validateAssessmentMarks } from "../assessment";
+import { assessmentCourses, isAssessmentResult, isAssessmentStage, isResultCourse, normalizeAllMarks, normalizeAssessmentConfig, normalizeAssessmentResult, normalizeResultPortal, RESULT_STAGES, RESULT_SUBJECTS, validateAssessmentCourseSelection, validateAssessmentMarks, validateSubjectMark } from "../assessment";
 import { normEmail, normRoll, validateChangePassword, validateLogIn, validateReset, validateSignUp } from "./validate";
 
 const USERS = "iceb-auth-users-v2";     // { [ROLLNO]: { id, name, rollNo, email, salt, hash, mustChange, createdAt } }
@@ -22,6 +22,7 @@ const SESSION = "iceb-auth-session-v2"; // { userId }
 const ASSESSMENT_WINDOWS = "iceb-assessment-windows-v1"; // { CT1: boolean, CT2: boolean }
 const ASSESSMENT_MARKS = "iceb-assessment-marks-v1";   // { [userId]: { CT1: marks, CT2: marks } }
 const ASSESSMENT_CONFIG = "iceb-assessment-config-v1"; // { CT1: configRows, CT2: configRows }; inactive raw marks survive
+const SUBJECT_WINDOWS = "iceb-subject-windows-v1";   // { "CT1\0Physics": boolean, ... } per subject/exam
 const CLUB_PINS = "iceb-club-pins-v1:";               // per-account key; only that account's string IDs are read
 
 const read = (key, fallback) => {
@@ -429,6 +430,11 @@ async function updateAssessmentCourses(assessment, courseObjects) {
   ];
   write(ASSESSMENT_CONFIG, { ...read(ASSESSMENT_CONFIG, {}), [assessment]: next });
   write(ASSESSMENT_WINDOWS, { ...demoWindows(), [assessment]: false });
+  const windows = demoSubjectWindows();
+  for (const key of Object.keys(windows)) {
+    if (key.startsWith(`${assessment}\u0000`)) windows[key] = false;
+  }
+  write(SUBJECT_WINDOWS, windows);
 }
 
 async function getAssessmentWindows() {
@@ -441,6 +447,149 @@ async function setAssessmentOpen(assessment, isOpen) {
   await requireCR();
   if (!isAssessmentStage(assessment) || typeof isOpen !== "boolean") throw new AuthError(CODES.INVALID, "Choose a valid assessment and open/closed state.");
   write(ASSESSMENT_WINDOWS, { ...demoWindows(), [assessment]: isOpen });
+  const windows = demoSubjectWindows();
+  for (const key of Object.keys(windows)) {
+    if (key.startsWith(`${assessment}\u0000`)) windows[key] = isOpen;
+  }
+  write(SUBJECT_WINDOWS, windows);
+}
+
+/* ---- subject-wise result portal (migration 0010) ---- */
+const subjectWindowKey = (assessment, course) => `${assessment}\u0000${course}`;
+
+function demoSubjectWindows() {
+  const saved = read(SUBJECT_WINDOWS, {});
+  const windows = {};
+  for (const assessment of RESULT_STAGES) {
+    for (const subject of RESULT_SUBJECTS) {
+      const key = subjectWindowKey(assessment, subject.course);
+      windows[key] = typeof saved[key] === "boolean" ? saved[key] : demoWindows()[assessment] === true;
+    }
+  }
+  return windows;
+}
+
+function median(values) {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return round2(sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2);
+}
+
+function demoResultPortal(user) {
+  const store = read(ASSESSMENT_MARKS, {});
+  const windows = demoSubjectWindows();
+  const accounts = Object.values(read(USERS, {}))
+    .filter(account => account.isActive !== false && account.rollNo !== "107125028");
+  const subjects = RESULT_SUBJECTS.flatMap(subject => {
+    const stages = {};
+    const required = [];
+    let ownScore = 0;
+    let ownSubmitted = 0;
+    let maximum = 0;
+    for (const assessment of RESULT_STAGES) {
+      const config = demoConfig(assessment).find(row => row.course === subject.course && row.is_active);
+      if (!config) continue;
+      required.push(assessment);
+      maximum += config.max_score;
+      const values = accounts.flatMap(account => {
+        const score = demoRawScore(account.id, { assessment, course: subject.course }, store);
+        return score === null ? [] : [score];
+      });
+      const own = demoRawScore(user.id, { assessment, course: subject.course }, store);
+      stages[assessment] = {
+        maximum: config.max_score,
+        isOpen: windows[subjectWindowKey(assessment, subject.course)] === true,
+        score: own,
+        studentCount: values.length,
+        average: values.length ? round2(values.reduce((sum, value) => sum + value, 0) / values.length) : null,
+        median: median(values),
+      };
+      if (own !== null) {
+        ownScore += own;
+        ownSubmitted += 1;
+      }
+    }
+    if (!required.length) return [];
+    const completeTotals = accounts.flatMap(account => {
+      const values = required.map(assessment => demoRawScore(account.id, { assessment, course: subject.course }, store));
+      return values.some(score => score === null) ? [] : [sumScores(values)];
+    });
+    return [{
+      course: subject.course,
+      stages,
+      total: {
+        maximum,
+        score: ownSubmitted ? Number(ownScore.toFixed(12)) : null,
+        complete: ownSubmitted === required.length,
+        studentCount: completeTotals.length,
+        average: completeTotals.length ? round2(sumScores(completeTotals) / completeTotals.length) : null,
+        median: median(completeTotals),
+      },
+    }];
+  });
+  return normalizeResultPortal({ subjects });
+}
+
+async function getResults() {
+  const user = await activeParticipant();
+  return demoResultPortal(user);
+}
+
+async function saveSubjectMark(assessment, course, score, maximum) {
+  const user = await activeParticipant();
+  if (!isAssessmentStage(assessment) || !isResultCourse(course)) {
+    throw new AuthError(CODES.INVALID, "Choose a valid subject and exam before saving.");
+  }
+  const config = demoConfig(assessment).find(row => row.course === course && row.is_active);
+  if (!config) throw new AuthError(CODES.INVALID, "This subject is not active in the selected assessment.");
+  const windows = demoSubjectWindows();
+  if (windows[subjectWindowKey(assessment, course)] !== true) {
+    throw new AuthError(CODES.INVALID, `${course} ${assessment} submissions are closed. Reload your results; no marks were changed.`);
+  }
+  const limit = Number(maximum);
+  const { valid, score: parsed, error } = validateSubjectMark(course, score, Number.isFinite(limit) && limit > 0 ? Math.min(limit, config.max_score) : config.max_score);
+  if (!valid) throw new AuthError(CODES.INVALID, error);
+  const store = read(ASSESSMENT_MARKS, {});
+  const previous = store[user.id]?.[assessment] || {};
+  write(ASSESSMENT_MARKS, { ...store, [user.id]: { ...store[user.id], [assessment]: { ...previous, [course]: parsed } } });
+}
+
+async function getSubjectWindows() {
+  if (!(await currentUser())) throw new AuthError(CODES.UNAVAILABLE, "You are not logged in. Please log in again.");
+  const windows = demoSubjectWindows();
+  return RESULT_STAGES.flatMap(assessment => RESULT_SUBJECTS.map(subject => ({
+    assessment,
+    course: subject.course,
+    isOpen: windows[subjectWindowKey(assessment, subject.course)] === true,
+  })));
+}
+
+async function setSubjectOpen(assessment, course, isOpen) {
+  await requireCR();
+  if (!isAssessmentStage(assessment) || !isResultCourse(course) || typeof isOpen !== "boolean") {
+    throw new AuthError(CODES.INVALID, "Choose a valid subject window and open/closed state.");
+  }
+  write(SUBJECT_WINDOWS, { ...demoSubjectWindows(), [subjectWindowKey(assessment, course)]: isOpen });
+}
+
+async function getAllMarks() {
+  await requireCR();
+  const store = read(ASSESSMENT_MARKS, {});
+  const rows = Object.values(read(USERS, {}))
+    .filter(account => account.rollNo && account.isActive !== false && account.rollNo !== "107125028")
+    .map(account => {
+      const marks = [];
+      for (const assessment of RESULT_STAGES) {
+        for (const config of demoConfig(assessment)) {
+          if (!config.is_active) continue;
+          const score = demoRawScore(account.id, { assessment, course: config.course }, store);
+          if (score !== null) marks.push({ assessment, course: config.course, score });
+        }
+      }
+      return { rollNo: account.rollNo, marks };
+    });
+  return normalizeAllMarks(rows);
 }
 
 /* Called when the session changes in ANOTHER tab (log in/out there updates this tab too). Returns an unsubscribe function. */
@@ -450,4 +599,4 @@ function onChange(callback) {
   return () => removeEventListener("storage", handler);
 }
 
-export const mockProvider = { name: "mock (this browser only)", getSession, signIn, signOut, changePassword, updateDisplayName, requestPasswordReset, signUp, listUsers, resetPassword, createUser, setMustChange, getSessionAttendance, saveSessionAttendance, addExtraClass, deleteExtraClass, cancelClass, deleteCancellation, getAssessmentResult, submitAssessmentMarks, getAssessmentWindows, setAssessmentOpen, getAssessmentConfig, updateAssessmentCourses, getClubPins, toggleClubPin, onChange };
+export const mockProvider = { name: "mock (this browser only)", getSession, signIn, signOut, changePassword, updateDisplayName, requestPasswordReset, signUp, listUsers, resetPassword, createUser, setMustChange, getSessionAttendance, saveSessionAttendance, addExtraClass, deleteExtraClass, cancelClass, deleteCancellation, getAssessmentResult, submitAssessmentMarks, getAssessmentWindows, setAssessmentOpen, getAssessmentConfig, updateAssessmentCourses, getResults, saveSubjectMark, getSubjectWindows, setSubjectOpen, getAllMarks, getClubPins, toggleClubPin, onChange };

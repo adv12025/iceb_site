@@ -91,12 +91,12 @@ Use the admin tool (`ice-b-admin-next\Admin.bat`) for announcements, notes, link
 ### Private assessment results
 | What you see / change | File |
 |---|---|
-| Default CT1/CT2 subjects and maxima (110 / 160 / cumulative 270), dynamic active-config validation and privacy-safe subject-result normalization | `lib/assessment.js` |
+| Default all six CT1/CT2 subjects and maxima (160 / 160 / cumulative 320), dynamic active-config validation, subject portal normalization and single-mark validation | `lib/assessment.js` |
 | Top-left **My results** button + full-screen results page (`#results`, Esc / Back closes) | `components/Header.jsx`, `components/results/ResultsButton.jsx`, `components/results/ResultsModal.jsx` |
-| Three tabs, parallel loading, own-mark forms, stage-specific draft preservation, save and refresh behaviour | `components/results/Results.jsx` |
-| Independent per-subject score, percentage, class average, rank, tie and S/A/B/C/D grade cards | `components/results/ResultSummary.jsx`, `components/results/SubjectGrades.jsx` |
-| CR-only **Results & subject grades** submission-window and active-subject/maxima controls (never reads marks) | `components/admin/AssessmentResultsAdmin.jsx` |
-| Own-only `get_my_subject_grades` result/submission and CR-only window/config RPCs; database migrations are already tested | `lib/auth/supabaseProvider.js`, `backend/supabase/migrations/0006_assessment_results.sql`, `0007_editable_assessment_courses.sql`, `0008_subject_relative_grades.sql` |
+| Subject-wise loading, per-subject CT1/CT2 inputs, draft preservation, save and refresh behaviour | `components/results/Results.jsx` |
+| Six subject cards with CT1, CT2, total, own mark, maximum, class average, median and submitted count (no rank/grade) | `components/results/SubjectGrades.jsx` |
+| CR-only **Results & subject windows** per-subject open/close switches, student roll-number marks table and active-subject/maxima controls | `components/admin/AssessmentResultsAdmin.jsx` |
+| Subject portal, per-subject submission and CR marks RPCs; legacy 0006/0008 aggregates stay for older tests | `lib/auth/supabaseProvider.js`, `backend/supabase/migrations/0010_subject_result_portal.sql` |
 
 ### Notes section (dropdown inside dropdown)
 Subject dropdown > one dropdown per kind (Slides, Notes, PYQs...) > files. Slides/Notes always expose separate CT1 (default), CT2, and End Sem tabs with unit groups inside. Existing untagged material starts in CT1; assign CT2 on new uploads or map existing IDs in `src/data/note-groups.js`. PYQs are split by exam.

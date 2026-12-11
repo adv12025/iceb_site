@@ -60,6 +60,12 @@ export function AuthProvider({ children }) {
     setAssessmentOpen: (assessment, isOpen) => auth.setAssessmentOpen(assessment, isOpen),
     getAssessmentConfig: assessment => auth.getAssessmentConfig(assessment),
     updateAssessmentCourses: (assessment, courses) => auth.updateAssessmentCourses(assessment, courses),
+    /* Subject-wise portal: one result payload, one mark at a time, CR marks table. */
+    getResults: () => auth.getResults(),
+    saveSubjectMark: (assessment, course, score, maximum) => auth.saveSubjectMark(assessment, course, score, maximum),
+    getSubjectWindows: () => auth.getSubjectWindows(),
+    setSubjectOpen: (assessment, course, isOpen) => auth.setSubjectOpen(assessment, course, isOpen),
+    getAllMarks: () => auth.getAllMarks(),
     /* Own-only personal club pins. Guests browse clubs but must sign in to save. */
     getClubPins,
     toggleClubPin,

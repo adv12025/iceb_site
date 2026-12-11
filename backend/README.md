@@ -44,7 +44,8 @@ backend/
     │   ├── 0006_assessment_results.sql        private CT1/CT2 marks, submission windows and legacy aggregate RPC
     │   ├── 0007_editable_assessment_courses.sql CR-editable active subjects and per-subject maxima
     │   ├── 0008_subject_relative_grades.sql   independent subject cohorts, ranks, ties and S/A/B/C grades
-    │   └── 0009_personally_pinned_clubs.sql   private own-account club pin set and secure toggle RPCs
+    │   ├── 0009_personally_pinned_clubs.sql   private own-account club pin set and secure toggle RPCs
+    │   └── 0010_subject_result_portal.sql     six-subject CT1/CT2/total portal, per-subject windows, median and CR marks table
     └── tests/
         ├── _supabase_stub.sql                  test-only imitation of Supabase's login tables (never run on real Supabase)
         ├── 0001_identity_and_attendance.test.sql   stage 1 identity and personal-row security tests
@@ -55,7 +56,8 @@ backend/
         ├── 0006_assessment_results.test.sql    stage gates, marks privacy and exact rank/tie tests
         ├── 0007_editable_assessment_courses.test.sql editor authorization, atomicity, soft deactivation and reactivation tests
         ├── 0008_subject_relative_grades.test.sql subject-local cohorts, exact cumulative sums and grade-boundary tests
-        └── 0009_personally_pinned_clubs.test.sql own-only pins, active profiles, isolation and secure toggle tests
+        ├── 0009_personally_pinned_clubs.test.sql own-only pins, active profiles, isolation and secure toggle tests
+        └── 0010_subject_result_portal.test.sql per-subject windows, one-mark saves, median/total stats and CR marks-table tests
 ```
 
 ## Run the tests (any time, nothing is installed or changed)
@@ -102,7 +104,7 @@ The **Schedule editor** also declares individual courses not held or an entire d
 
 ### Private assessment results (migration 0006)
 
-CT1 initially contains five subjects worth **110 total**; CT2 repeats those maxima and adds **Energy and Environmental Engineering (50)** for **160 total**. Their configured cumulative maxima initially sum to **270**. `is_active` was added to profiles; roll `107125028` alone is set inactive during this migration. Students write only their own complete stage marks while that stage is open, through a security-definer RPC that validates every required course atomically. The legacy `get_my_assessment_result` aggregate RPC never accepts a target user ID. Students see only their own raw marks, and the CR interface never queries a leaderboard. The current results UI uses migration 0008's independent subject RPC instead of this legacy total-based presentation.
+CT1 initially contains five subjects worth **110 total**; CT2 repeats those maxima and adds **Energy and Environmental Engineering (50)** for **160 total**. Their configured cumulative maxima initially sum to **270**. `is_active` was added to profiles; roll `107125028` alone is set inactive during this migration. Students write only their own complete stage marks while that stage is open, through a security-definer RPC that validates every required course atomically. The legacy `get_my_assessment_result` aggregate RPC never accepts a target user ID. Students see only their own raw marks, and the CR interface never queries a leaderboard. The current student results UI uses migration 0010's subject-wise portal; these legacy aggregates remain for their tests and older callers.
 
 ### Editable assessment courses (migration 0007)
 
@@ -119,6 +121,18 @@ ALL groups required stages by course and sums raw CT1 + CT2 marks only within th
 `get_my_club_pins()` returns only the active caller's canonical `[{ club_id }]` entries, while `toggle_club_pin(p_club_id)` returns `{ club_id, pinned }`. The RPCs derive ownership from `auth.uid()` and validate active profiles before every read or write. RLS permits no direct authenticated table writes, and there is deliberately no admin aggregate, popularity count or leaderboard. The public club/advisor directory remains static in `src/data/clubs.js`; this table stores personal pins only, not announcements or contact data.
 
 The migration is **safe to rerun** after a `42P07 relation already exists` error. It skips creating an existing table, replaces only its own select policy and function definitions, and preserves saved pins; never drop the existing table to clear that error. The database tests explicitly rerun the migration with existing pin rows.
+
+### Subject-wise result portal (migration 0010)
+
+All six subjects — Maths, Physics, Civil, Mechanical, CS and Energy — now exist in both CT1 and CT2, each with a CR-editable maximum (Energy adds 50 to CT1 as well; the initial configured total becomes **320** across both stages). `assessment_subject_windows` stores one open/closed flag per subject+exam; `set_subject_window(p_assessment, p_course, p_open)` is CR-only and `submit_subject_mark(p_assessment, p_course, p_score)` saves exactly one mark after checking that subject's window and maximum.
+
+`get_my_result_portal()` returns every active subject with:
+
+- `stages.CT1` / `stages.CT2`: own `score`, `maximum`, `isOpen`, `studentCount`, `average` and `median`
+- `total`: own CT1+CT2 `score`, `maximum`, and total `average`/`median`/`studentCount` over students who saved **both** stages
+
+Averages and medians use submitted marks only (blank is not zero), and no rank, grade, tie or other student's raw mark is returned. `get_all_assessment_marks()` is CR-only and returns each active account's roll number plus saved marks — never names, emails or auth IDs. Saving a stage's subject configuration closes all of that stage's subject windows. The browser demo implements the same behaviour in `localStorage`.
+
 
 ### How "username = roll number" works
 Supabase Auth wants an email. Each student's account email is **`<roll number in lowercase>@iceb.local`** (not a real mailbox, never
@@ -153,8 +167,8 @@ What is left is the part only you can do, because it touches your account and yo
 
 ### A. Load the design into your project
 1. Supabase dashboard -> your project -> left menu **SQL Editor** -> **New query**.
-2. Apply `backend/supabase/migrations/0001_identity_and_attendance.sql`, `0002_official_class_attendance.sql`, `0003_student_attendance_view_only.sql`, `0004_extra_classes.sql`, `0005_class_cancellations.sql`, `0006_assessment_results.sql`, `0007_editable_assessment_courses.sql`, `0008_subject_relative_grades.sql`, and `0009_personally_pinned_clubs.sql` **in that order**. Open each in Notepad or VS Code, copy everything, paste it into the editor, and click **Run**. On an existing project, run only the migrations not applied previously (never re-run an applied migration).
-3. You should see "Success" after each migration. Migration 0002 enables daily attendance recording; 0003 makes students view-only; 0004 enables live extras; 0005 enables not-held classes and holiday declarations; 0006 enables private CT marks; 0007 enables CR-editable subjects and maxima; 0008 enables independent subject ranks and relative grades; 0009 enables own-account personal club pins. Then open **Table Editor**: nine tables (`profiles`, `attendance_marks`, `attendance_settings`, `extra_classes`, `class_cancellations`, `assessment_windows`, `assessment_courses`, `assessment_marks`, `club_pins`), each marked **RLS enabled**. If something errors, send me the red message.
+2. Apply `backend/supabase/migrations/0001_identity_and_attendance.sql`, `0002_official_class_attendance.sql`, `0003_student_attendance_view_only.sql`, `0004_extra_classes.sql`, `0005_class_cancellations.sql`, `0006_assessment_results.sql`, `0007_editable_assessment_courses.sql`, `0008_subject_relative_grades.sql`, `0009_personally_pinned_clubs.sql`, and `0010_subject_result_portal.sql` **in that order**. Open each in Notepad or VS Code, copy everything, paste it into the editor, and click **Run**. On an existing project, run only the migrations not applied previously (never re-run an applied migration).
+3. You should see "Success" after each migration. Migration 0002 enables daily attendance recording; 0003 makes students view-only; 0004 enables live extras; 0005 enables not-held classes and holiday declarations; 0006 enables private CT marks; 0007 enables CR-editable subjects and maxima; 0008 enables independent subject ranks and relative grades; 0009 enables own-account personal club pins; 0010 enables the six-subject CT1/CT2/total portal with per-subject windows and medians. Then open **Table Editor**: ten tables (`profiles`, `attendance_marks`, `attendance_settings`, `extra_classes`, `class_cancellations`, `assessment_windows`, `assessment_courses`, `assessment_marks`, `assessment_subject_windows`, `club_pins`), each marked **RLS enabled**. If something errors, send me the red message.
 
 ### B. Put your secret settings on your PC (never in chat or git)
 1. Copy `backend/.env.example` to `backend/.env.local`.

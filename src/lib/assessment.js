@@ -6,17 +6,36 @@ const CORE_COURSES = [
   { course: "Basics of Civil Engineering", max: 20 },
   { course: "Basics of Mechanical Engineering", max: 20 },
   { course: "Introduction to Computer Programming", max: 30 },
+  { course: "Energy and Environmental Engineering", max: 50 },
 ];
 
 export const ASSESSMENTS = Object.freeze({
-  CT1: Object.freeze({ label: "CT1", maximum: 110, courses: Object.freeze(CORE_COURSES.map(Object.freeze)) }),
-  CT2: Object.freeze({
-    label: "CT2",
-    maximum: 160,
-    courses: Object.freeze([...CORE_COURSES, { course: "Energy and Environmental Engineering", max: 50 }].map(Object.freeze)),
-  }),
-  ALL: Object.freeze({ label: "Cumulative", maximum: 270 }),
+  CT1: Object.freeze({ label: "CT1", maximum: 160, courses: Object.freeze(CORE_COURSES.map(Object.freeze)) }),
+  CT2: Object.freeze({ label: "CT2", maximum: 160, courses: Object.freeze(CORE_COURSES.map(Object.freeze)) }),
+  ALL: Object.freeze({ label: "Cumulative", maximum: 320 }),
 });
+
+/* Short, familiar names used by the student result portal and admin tables. */
+export const SUBJECT_SHORT = Object.freeze({
+  "Linear Algebra & Calculus": "Maths",
+  "Physics": "Physics",
+  "Basics of Civil Engineering": "Civil",
+  "Basics of Mechanical Engineering": "Mechanical",
+  "Introduction to Computer Programming": "CS",
+  "Energy and Environmental Engineering": "Energy",
+});
+
+export const RESULT_STAGES = Object.freeze(["CT1", "CT2"]);
+
+/* Stable display order for the subject-wise result portal. Both stages now
+   share the same six canonical subjects. */
+export const RESULT_SUBJECTS = Object.freeze(ASSESSMENTS.CT1.courses.map((item, index) => Object.freeze({
+  course: item.course,
+  short: SUBJECT_SHORT[item.course] || item.course,
+  order: index + 1,
+})));
+
+const SUBJECT_ORDER = new Map(RESULT_SUBJECTS.map((subject, index) => [subject.course, index]));
 
 export const ASSESSMENT_TABS = Object.freeze([
   Object.freeze({ id: "CT1", label: "CT1" }),
@@ -251,3 +270,136 @@ export function normalizeAssessmentResult(data, requestedAssessment) {
     subjects,
   };
 }
+
+/* ============================================================
+   SUBJECT-WISE RESULT PORTAL
+   The shapes below are the only data the new portal components see.
+   Unknown courses, extra private fields and malformed numbers are dropped
+   rather than rendered, and totals are never used to build a rank.
+   ============================================================ */
+const resultNumber = value => finite(value);
+const resultWhole = value => Number.isInteger(value) && value >= 0 ? value : null;
+const resultPositive = value => {
+  const number = finite(value);
+  return number !== null && number > 0 ? number : null;
+};
+const resultNonNegative = value => {
+  const number = finite(value);
+  return number !== null && number >= 0 ? number : null;
+};
+const resultKey = (assessment, course) => `${assessment}\u0000${course}`;
+
+export function isResultCourse(course) {
+  return typeof course === "string" && SUBJECT_ORDER.has(course);
+}
+
+/* One stage row: maximum and cohort statistics always come from the server;
+   an absent/invalid score stays null ("blank is not zero"). */
+function normalizeResultStage(assessment, value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const maximum = resultPositive(value.maximum);
+  const studentCount = resultWhole(value.studentCount);
+  if (maximum === null || studentCount === null) return null;
+  return {
+    assessment,
+    maximum,
+    isOpen: value.isOpen === true,
+    score: resultNonNegative(value.score),
+    average: resultNonNegative(value.average),
+    median: resultNonNegative(value.median),
+    studentCount,
+  };
+}
+
+/* Rebuild the whole portal payload from known subjects and known stages. */
+export function normalizeResultPortal(value) {
+  const source = value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  const rows = Array.isArray(source.subjects) ? source.subjects : [];
+  const seen = new Set();
+  const subjects = [];
+  for (const row of rows) {
+    if (!row || typeof row !== "object" || Array.isArray(row)) continue;
+    if (!isResultCourse(row.course) || seen.has(row.course)) continue;
+    seen.add(row.course);
+    const stageSource = row.stages && typeof row.stages === "object" && !Array.isArray(row.stages) ? row.stages : {};
+    const stages = RESULT_STAGES
+      .map(assessment => normalizeResultStage(assessment, stageSource[assessment]))
+      .filter(Boolean);
+    if (!stages.length) continue;
+    const totalSource = row.total && typeof row.total === "object" && !Array.isArray(row.total) ? row.total : {};
+    const totalMaximum = resultPositive(totalSource.maximum) ?? stages.reduce((sum, stage) => sum + stage.maximum, 0);
+    const submitted = stages.filter(stage => stage.score !== null).length;
+    subjects.push({
+      course: row.course,
+      short: SUBJECT_SHORT[row.course] || row.course,
+      stages,
+      total: {
+        maximum: totalMaximum,
+        score: resultNonNegative(totalSource.score),
+        complete: totalSource.complete === true || (stages.length > 0 && submitted === stages.length),
+        average: resultNonNegative(totalSource.average),
+        median: resultNonNegative(totalSource.median),
+        studentCount: resultWhole(totalSource.studentCount) ?? 0,
+      },
+    });
+  }
+  subjects.sort((a, b) => (SUBJECT_ORDER.get(a.course) ?? 99) - (SUBJECT_ORDER.get(b.course) ?? 99));
+  return {
+    subjects,
+    isAnyOpen: subjects.some(subject => subject.stages.some(stage => stage.isOpen)),
+  };
+}
+
+/* A single subject/exam mark is validated on its own, because the admin now
+   opens and closes each subject+exam separately. */
+export function validateSubjectMark(course, value, maximum) {
+  if (!isResultCourse(course)) return { valid: false, score: null, error: "Choose a valid subject." };
+  const max = resultPositive(maximum);
+  if (max === null) return { valid: false, score: null, error: "This subject's maximum is unavailable. Refresh and try again." };
+  const text = typeof value === "string" ? value.trim() : value;
+  if (text === "" || text === null || text === undefined) return { valid: false, score: null, error: "Enter a score." };
+  if (typeof text !== "number" && (typeof text !== "string" || !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(text))) {
+    return { valid: false, score: null, error: "Enter a valid number." };
+  }
+  const score = typeof text === "number" ? text : Number(text);
+  if (!Number.isFinite(score)) return { valid: false, score: null, error: "Enter a finite number." };
+  if (score < 0 || score > max) return { valid: false, score: null, error: `Enter a score from 0 to ${max}.` };
+  return { valid: true, score, error: "" };
+}
+
+/* Public subject-window rows from the database (used by the admin matrix). */
+export function normalizeSubjectWindows(value) {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set();
+  return value.flatMap(row => {
+    if (!row || typeof row !== "object" || Array.isArray(row)) return [];
+    const assessment = row.assessment;
+    const course = row.course;
+    const key = resultKey(assessment, course);
+    if (!RESULT_STAGES.includes(assessment) || !isResultCourse(course) || seen.has(key)) return [];
+    seen.add(key);
+    return [{ assessment, course, isOpen: row.is_open === true || row.isOpen === true }];
+  });
+}
+
+/* CR-only marks table: every active student, only own-row-equivalent fields,
+   no names, emails or auth identifiers. */
+export function normalizeAllMarks(value) {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set();
+  return value.flatMap(row => {
+    if (!row || typeof row !== "object" || Array.isArray(row)) return [];
+    const rollNo = typeof row.rollNo === "string" ? row.rollNo.trim() : "";
+    if (!rollNo || rollNo.length > 40 || seen.has(rollNo)) return [];
+    const marks = Array.isArray(row.marks) ? row.marks.flatMap(mark => {
+      if (!mark || typeof mark !== "object" || Array.isArray(mark)) return [];
+      if (!RESULT_STAGES.includes(mark.assessment) || !isResultCourse(mark.course)) return [];
+      const score = resultNonNegative(mark.score);
+      if (score === null) return [];
+      return [{ assessment: mark.assessment, course: mark.course, score }];
+    }) : [];
+    seen.add(rollNo);
+    return [{ rollNo, marks }];
+  }).sort((a, b) => a.rollNo.localeCompare(b.rollNo));
+}
+

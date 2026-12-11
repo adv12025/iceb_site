@@ -34,7 +34,7 @@ const ok = (name, cond, extra = "") => { if (cond) { pass++; console.log("  PASS
 const rejects = async (fn) => { try { await fn(); return null; } catch (e) { return e; } };
 
 /* ---- a fake Supabase client ---- */
-function fakeClient({ accounts = {}, profiles = {}, failWith = null, rpcResults = {}, windows = [{ assessment: "CT1", is_open: false }, { assessment: "CT2", is_open: false }] } = {}) {
+function fakeClient({ accounts = {}, profiles = {}, failWith = null, rpcResults = {}, windows = [{ assessment: "CT1", is_open: false }, { assessment: "CT2", is_open: false }], subjectWindows = [{ assessment: "CT1", course: "Physics", is_open: true }, { assessment: "CT2", course: "Physics", is_open: false }] } = {}) {
   const calls = { signIn: [], update: [], signOut: 0, rpc: [] };
   let session = null;
   const listeners = [];
@@ -66,7 +66,9 @@ function fakeClient({ accounts = {}, profiles = {}, failWith = null, rpcResults 
       return {
         select: columns => table === "assessment_windows"
           ? Promise.resolve({ data: windows, error: null, columns })
-          : ({ eq: (_c, id) => ({ maybeSingle: async () => ({ data: profiles[id] ?? null, error: null }) }) }),
+          : table === "assessment_subject_windows"
+            ? Promise.resolve({ data: subjectWindows, error: null, columns })
+            : ({ eq: (_c, id) => ({ maybeSingle: async () => ({ data: profiles[id] ?? null, error: null }) }) }),
         update: values => ({ eq: async (_c, id) => { profiles[id] = { ...profiles[id], ...values }; return { data: null, error: null }; } }),
       };
     },
@@ -91,8 +93,8 @@ const world = () => ({
 console.log("assessment configuration + form validation");
 {
   const total = assessment => assessmentCourses(assessment).reduce((sum, course) => sum + course.max, 0);
-  ok("frontend CT1, CT2 and cumulative maxima and required-course counts match migration 0006",
-    total("CT1") === 110 && total("CT2") === 160 && total("ALL") === 270 && assessmentCourses("CT1").length === 5 && assessmentCourses("CT2").length === 6 && assessmentCourses("ALL").length === 11 && ASSESSMENTS.ALL.maximum === 270);
+  ok("frontend CT1, CT2 and cumulative maxima and required-course counts match migration 0010",
+    total("CT1") === 160 && total("CT2") === 160 && total("ALL") === 320 && assessmentCourses("CT1").length === 6 && assessmentCourses("CT2").length === 6 && assessmentCourses("ALL").length === 12 && ASSESSMENTS.ALL.maximum === 320);
   const values = Object.fromEntries(ASSESSMENTS.CT2.courses.map(({ course }) => [course, "1"]));
   ok("complete numeric form strings normalize to an exact numeric submission", validateAssessmentMarks("CT2", values).valid && Object.values(validateAssessmentMarks("CT2", values).marks).every(score => score === 1));
   ok("extra subjects and non-finite scores are rejected by frontend validation",
@@ -400,7 +402,7 @@ console.log("private subject-wise assessment result RPCs");
   const legacy = normalizeAssessmentResult(legacySource, "CT1");
   ok("static normalizer retains legacy totals wrapper and static courses when old callers need them",
     legacy.total === 95 && legacy.maximum === 110 && legacy.rank === 1 && legacy.subjects === null
-      && legacy.courses.length === 5 && legacy.marks.length === 1 && Object.keys(legacy.marks[0]).join(",") === "course,score");
+      && legacy.courses.length === 6 && legacy.marks.length === 1 && Object.keys(legacy.marks[0]).join(",") === "course,score");
   ok("legacy incomplete data still cannot acquire a percentage or rank",
     normalizeAssessmentResult({ ...legacySource, complete: false }, "CT1").rank === null
       && normalizeAssessmentResult({ ...legacySource, complete: false }, "CT1").percentage === null);
@@ -428,6 +430,7 @@ console.log("private subject-wise assessment result RPCs");
     "Basics of Civil Engineering": 18,
     "Basics of Mechanical Engineering": 17,
     "Introduction to Computer Programming": 20.5,
+    "Energy and Environmental Engineering": 40,
   };
   await p.submitAssessmentMarks("CT1", marks);
   const submitted = c.calls.rpc.find(call => call.name === "submit_assessment_marks");
@@ -504,6 +507,83 @@ console.log("CR assessment subject configuration RPCs");
     forbidden instanceof AuthError && /active class rep/.test(forbidden.message) && !/only an active CR/.test(forbidden.message));
 }
 
+console.log("subject-wise result portal RPCs");
+{
+  const portal = {
+    subjects: [
+      {
+        course: "Physics",
+        stages: {
+          CT1: { maximum: 20, isOpen: true, score: 18.5, average: 15.88, median: 16.75, studentCount: 4, user_id: "must-not-leak" },
+          CT2: { maximum: 20, isOpen: false, score: null, average: 15, median: 15, studentCount: 2 },
+        },
+        total: { maximum: 40, score: 18.5, complete: false, average: 29.25, median: 29.25, studentCount: 2 },
+        privateRow: "must-not-leak",
+      },
+      { course: "Chemistry", stages: { CT1: { maximum: 20, isOpen: true, score: 10, average: 10, median: 10, studentCount: 1 } } },
+    ],
+    privateAudit: "must-not-leak",
+  };
+  const c = fakeClient({ ...world(), rpcResults: { get_my_result_portal: portal } });
+  const p = createSupabaseProvider(c);
+  const result = await p.getResults();
+  const read = c.calls.rpc.find(call => call.name === "get_my_result_portal");
+  ok("portal RPC takes no arguments and keeps only known subjects and stages",
+    read && Object.keys(read.args || {}).length === 0 && result.subjects.length === 1
+      && result.subjects[0].course === "Physics" && result.subjects[0].stages.length === 2
+      && result.subjects[0].stages[0].score === 18.5 && result.subjects[0].stages[0].median === 16.75
+      && result.subjects[0].total.maximum === 40 && result.subjects[0].total.complete === false);
+  ok("portal rows never leak identity or private extras",
+    !JSON.stringify(result).includes("must-not-leak") && !("privateAudit" in result)
+      && !("user_id" in result.subjects[0].stages[0]));
+
+  await p.saveSubjectMark("CT1", "Physics", "18.5", 20);
+  const saved = c.calls.rpc.find(call => call.name === "submit_subject_mark");
+  ok("subject save sends exactly assessment, course and numeric score",
+    saved?.args.p_assessment === "CT1" && saved.args.p_course === "Physics" && saved.args.p_score === 18.5
+      && Object.keys(saved.args).length === 3);
+  const beforeInvalid = c.calls.rpc.filter(call => call.name === "submit_subject_mark").length;
+  const invalid = await rejects(() => p.saveSubjectMark("CT1", "Physics", "21", 20));
+  const wrongSubject = await rejects(() => p.saveSubjectMark("CT1", "Chemistry", 10, 20));
+  ok("out-of-range marks and unknown subjects are refused before any RPC",
+    invalid instanceof AuthError && wrongSubject instanceof AuthError
+      && c.calls.rpc.filter(call => call.name === "submit_subject_mark").length === beforeInvalid);
+
+  const windows = await p.getSubjectWindows();
+  ok("subject window rows map to known subjects and camel-case flags",
+    windows.length === 2 && windows[0].assessment === "CT1" && windows[0].course === "Physics"
+      && windows[0].isOpen === true && windows[1].isOpen === false && !("is_open" in windows[0]));
+  await p.setSubjectOpen("CT1", "Physics", true);
+  const toggled = c.calls.rpc.find(call => call.name === "set_subject_window");
+  ok("subject window toggle sends untouched stage, course and boolean",
+    toggled?.args.p_assessment === "CT1" && toggled.args.p_course === "Physics"
+      && toggled.args.p_open === true && Object.keys(toggled.args).length === 3);
+
+  const allClient = fakeClient({ ...world(), rpcResults: {
+    get_all_assessment_marks: [
+      { rollNo: "107126101", name: "must-not-leak", marks: [{ assessment: "CT1", course: "Physics", score: 18.5, user_id: "must-not-leak" }] },
+      { rollNo: "107126102", marks: [{ assessment: "CT9", course: "Physics", score: 99 }] },
+    ],
+  } });
+  const all = await createSupabaseProvider(allClient).getAllMarks();
+  ok("CR marks table keeps roll numbers and known marks only",
+    all.length === 2 && all[0].rollNo === "107126101" && all[0].marks.length === 1
+      && all[0].marks[0].score === 18.5 && all[1].marks.length === 0
+      && !JSON.stringify(all).includes("must-not-leak") && !("name" in all[0]));
+
+  const closedProvider = createSupabaseProvider(fakeClient({ ...world(), rpcResults: {
+    submit_subject_mark: { data: null, error: { code: "42501", message: "subject submissions are closed" } },
+  } }));
+  const closed = await rejects(() => closedProvider.saveSubjectMark("CT1", "Physics", 10, 20));
+  ok("a closed subject save gets friendly wording",
+    closed instanceof AuthError && /Physics CT1 submissions are closed/.test(closed.message));
+  const forbidden = await rejects(() => createSupabaseProvider(fakeClient({ ...world(), rpcResults: {
+    get_all_assessment_marks: { data: null, error: { code: "42501", message: "only an active CR" } },
+  } })).getAllMarks());
+  ok("a student asking for all marks gets a safe class-rep message",
+    forbidden instanceof AuthError && /class rep/.test(forbidden.message) && !/only an active CR/.test(forbidden.message));
+}
+
 console.log("browser-only editable demo config and independent subject results");
 {
   const storage = new Map();
@@ -525,7 +605,7 @@ console.log("browser-only editable demo config and independent subject results")
   const initialConfig = await mockProvider.getAssessmentConfig("CT1");
   ok("demo starts CT1 open / CT2 closed and returns all canonical editor rows",
     initialWindows[0].isOpen === true && initialWindows[1].isOpen === false
-      && initialConfig.length === 5 && initialConfig.every(row => row.is_active));
+      && initialConfig.length === 6 && initialConfig.every(row => row.is_active));
   as("demo-a");
   ok("demo students cannot read or mutate CR subject config",
     (await rejects(() => mockProvider.getAssessmentConfig("CT1"))) instanceof AuthError
@@ -558,7 +638,7 @@ console.log("browser-only editable demo config and independent subject results")
       && reducedAll.subjects.every(row => row.assessment === "ALL"));
   const rawAfterDeactivation = JSON.parse(storage.get("iceb-assessment-marks-v1"));
   ok("demo retains every raw previous subject across soft deactivation and independent cohorts",
-    Object.keys(rawAfterDeactivation["demo-a"].CT1).length === 5
+    Object.keys(rawAfterDeactivation["demo-a"].CT1).length === 6
       && reduced.subjects.find(row => row.course === "Physics").studentCount === 2);
 
   as("demo-cr");
@@ -569,7 +649,7 @@ console.log("browser-only editable demo config and independent subject results")
   ok("demo active-only replacement upserts marks without deleting inactive raw subjects",
     rawAfterReplacement["demo-a"].CT1.Physics === 35
       && rawAfterReplacement["demo-a"].CT1["Introduction to Computer Programming"] === 10
-      && Object.keys(rawAfterReplacement["demo-a"].CT1).length === 5);
+      && Object.keys(rawAfterReplacement["demo-a"].CT1).length === 6);
 
   as("demo-cr");
   const reactivatePayload = deactivated.map(row => ({ course: row.course, max_score: row.max_score }));
@@ -581,14 +661,79 @@ console.log("browser-only editable demo config and independent subject results")
   const restoredPhysics = restored.subjects.find(row => row.course === "Physics");
   const otherPhysics = other.subjects.find(row => row.course === "Physics");
   ok("demo reactivation restores raw rows under current maxima with independent subject ranks",
-    restored.requiredCourses === 5 && restored.maximum === 140 && restored.total === null && restored.complete
-      && restored.marks.length === 5 && other.subjects.length === 5
+    restored.requiredCourses === 6 && restored.maximum === 190 && restored.total === null && restored.complete
+      && restored.marks.length === 6 && other.subjects.length === 6
       && restoredPhysics.score === 35 && restoredPhysics.rank === 1 && otherPhysics.score === 10 && otherPhysics.rank === 2
       && restoredPhysics.studentCount === 2 && restoredPhysics.maximum === 40);
   ok("demo reactivation preserves private per-subject ties without an overall rank",
     restored.subjects.filter(row => ["Basics of Civil Engineering", "Basics of Mechanical Engineering", "Introduction to Computer Programming"].includes(row.course))
       .every(row => row.rank === 1 && row.tiedWithYou === 2 && row.othersWithScore === 1)
       && restored.rank === null && other.rank === null);
+
+  if (previousStorage) Object.defineProperty(globalThis, "localStorage", previousStorage);
+  else delete globalThis.localStorage;
+}
+
+console.log("browser-only subject-wise result portal");
+{
+  const storage = new Map();
+  const previousStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+    getItem: key => storage.has(key) ? storage.get(key) : null,
+    setItem: (key, value) => storage.set(key, String(value)),
+    removeItem: key => storage.delete(key),
+  } });
+  const users = {
+    CR0001: { id: "portal-cr", name: "Demo CR", rollNo: "CR0001", role: "cr" },
+    PDEMO1: { id: "portal-a", name: "Portal A", rollNo: "PDEMO1", role: "student" },
+    PDEMO2: { id: "portal-b", name: "Portal B", rollNo: "PDEMO2", role: "student" },
+    PDEMO3: { id: "portal-c", name: "Portal C", rollNo: "PDEMO3", role: "student" },
+  };
+  storage.set("iceb-auth-users-v2", JSON.stringify(users));
+  const as = id => storage.set("iceb-auth-session-v2", JSON.stringify({ userId: id }));
+
+  as("portal-a");
+  await mockProvider.saveSubjectMark("CT1", "Physics", 10, 20);
+  as("portal-b");
+  await mockProvider.saveSubjectMark("CT1", "Physics", "20", 20);
+  as("portal-c");
+  await mockProvider.saveSubjectMark("CT1", "Physics", 15, 20);
+
+  as("portal-a");
+  const portal = await mockProvider.getResults();
+  const physics = portal.subjects.find(subject => subject.course === "Physics");
+  ok("demo portal computes live subject average, median and submission count",
+    portal.subjects.length === 6 && physics.stages.length === 2
+      && physics.stages[0].score === 10 && physics.stages[0].average === 15
+      && physics.stages[0].median === 15 && physics.stages[0].studentCount === 3
+      && physics.stages[1].isOpen === false && physics.stages[1].studentCount === 0);
+  ok("demo portal keeps the subject total incomplete until both stages exist",
+    physics.total.score === 10 && physics.total.maximum === 40 && physics.total.complete === false
+      && physics.total.studentCount === 0 && physics.total.median === null);
+
+  as("portal-cr");
+  const allMarks = await mockProvider.getAllMarks();
+  const firstStudent = allMarks.find(student => student.rollNo === "PDEMO1");
+  ok("demo CR marks table lists active students by roll number and their saved marks",
+    allMarks.length === 4 && firstStudent.marks.length === 1
+      && firstStudent.marks[0].course === "Physics" && firstStudent.marks[0].score === 10);
+
+  as("portal-a");
+  const studentAll = await rejects(() => mockProvider.getAllMarks());
+  const studentToggle = await rejects(() => mockProvider.setSubjectOpen("CT1", "Physics", false));
+  ok("demo students cannot read every mark or change a subject window",
+    studentAll instanceof AuthError && studentToggle instanceof AuthError);
+
+  as("portal-cr");
+  const windows = await mockProvider.getSubjectWindows();
+  await mockProvider.setSubjectOpen("CT1", "Physics", false);
+  const afterClose = await mockProvider.getSubjectWindows();
+  as("portal-b");
+  const closedSave = await rejects(() => mockProvider.saveSubjectMark("CT1", "Physics", 11, 20));
+  ok("demo CR can close one subject window and students then cannot save it",
+    windows.length === 12 && windows.find(row => row.assessment === "CT1" && row.course === "Physics").isOpen === true
+      && afterClose.find(row => row.assessment === "CT1" && row.course === "Physics").isOpen === false
+      && closedSave instanceof AuthError && /submissions are closed/.test(closedSave.message));
 
   if (previousStorage) Object.defineProperty(globalThis, "localStorage", previousStorage);
   else delete globalThis.localStorage;
@@ -615,7 +760,10 @@ console.log("demo subject cohorts, ceil grades, ties and cumulative independence
     marks[id].CT2["Linear Algebra & Calculus"] = 17 - index;
     if (index < 10) marks[id].CT1.Physics = [20, 20, 19, 18, 18, 17, 16, 15, 14, 13][index];
     marks[id].CT2.Physics = index < 10 ? ct2Physics[index] : 20;
-    if (index < 3) marks[id].CT2["Energy and Environmental Engineering"] = [40, 50, 30][index];
+    if (index < 3) {
+      marks[id].CT2["Energy and Environmental Engineering"] = [40, 50, 30][index];
+      marks[id].CT1["Energy and Environmental Engineering"] = [40, 50, 30][index];
+    }
   });
   for (const id of ["excluded-roll", "inactive"]) {
     for (const assessment of ["CT1", "CT2"]) {
@@ -680,12 +828,12 @@ console.log("demo subject cohorts, ceil grades, ties and cumulative independence
       && cumulativePhysics.tiedWithYou === 1 && cumulativePhysics.othersWithScore === 0);
   const allEnergy = ownSubject(firstAll, "Energy and Environmental Engineering");
   const ct2Energy = ownSubject(firstCT2, "Energy and Environmental Engineering");
-  ok("CT2-only Energy is identical in ALL except for its exact ALL assessment label",
-    { ...allEnergy, assessment: "CT2" }.score === ct2Energy.score
-      && JSON.stringify({ ...allEnergy, assessment: "CT2" }) === JSON.stringify(ct2Energy));
-  ok("CT2-only Energy retains its own independent cohort and maximum in cumulative results",
-    allEnergy.score === 40 && allEnergy.maximum === 50 && allEnergy.percentage === 80
-      && allEnergy.studentCount === 3 && allEnergy.classAverage === 40 && allEnergy.rank === 2 && allEnergy.grade === "B");
+  ok("Energy cumulative total adds only its own CT1+CT2 marks",
+    allEnergy.score === 80 && allEnergy.maximum === 100 && allEnergy.percentage === 80
+      && ct2Energy.score === 40 && ct2Energy.maximum === 50);
+  ok("Energy cumulative class uses three complete same-subject pairs",
+    allEnergy.studentCount === 3 && allEnergy.classAverage === 80
+      && allEnergy.rank === 2 && allEnergy.grade === "B");
   ok("demo responses derive only own stage prefill marks and expose no other-user marks or identity rows",
     firstCT2.marks.length === 3 && firstCT2.marks.every(mark => Object.keys(mark).join(",") === "course,score")
       && firstAll.marks.length === 0 && firstAll.total === null && firstAll.rank === null
