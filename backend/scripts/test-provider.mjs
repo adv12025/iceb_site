@@ -37,7 +37,7 @@ console.log("lazy provider forwarding");
 {
   const code = readFileSync(join(src, "provider.js"), "utf8");
   ok("live lazy wrapper forwards every subject-portal method",
-    ["getResults", "saveSubjectMark", "getSubjectWindows", "setSubjectOpen", "getAllMarks"]
+    ["getResults", "saveSubjectMark", "getSubjectWindows", "setSubjectOpen", "getAllMarks", "setStudentMark"]
       .every(name => code.includes(`call("${name}")`)));
 }
 
@@ -590,6 +590,30 @@ console.log("subject-wise result portal RPCs");
   } })).getAllMarks());
   ok("a student asking for all marks gets a safe class-rep message",
     forbidden instanceof AuthError && /class rep/.test(forbidden.message) && !/only an active CR/.test(forbidden.message));
+
+  const editClient = fakeClient({ ...world(), rpcResults: { set_student_mark: null } });
+  const editor = createSupabaseProvider(editClient);
+  await editor.setStudentMark(" 107126101 ", "CT1", "Physics", "18.5", 20);
+  const edited = editClient.calls.rpc.find(call => call.name === "set_student_mark");
+  ok("CR edit sends only trimmed roll, exam, subject and numeric score",
+    edited?.args.p_roll_no === "107126101" && edited.args.p_assessment === "CT1"
+      && edited.args.p_course === "Physics" && edited.args.p_score === 18.5
+      && Object.keys(edited.args).length === 4);
+  await editor.setStudentMark("107126101", "CT1", "Physics", "", 20);
+  const cleared = editClient.calls.rpc.filter(call => call.name === "set_student_mark").at(-1);
+  ok("a blank score becomes a null clear request", cleared?.args.p_score === null);
+  const beforeEdit = editClient.calls.rpc.filter(call => call.name === "set_student_mark").length;
+  const badRoll = await rejects(() => editor.setStudentMark("", "CT1", "Physics", 10, 20));
+  const badScore = await rejects(() => editor.setStudentMark("107126101", "CT1", "Physics", "21", 20));
+  const badSubject = await rejects(() => editor.setStudentMark("107126101", "CT1", "Chemistry", 10, 20));
+  ok("invalid roll, score and subject are refused before any edit RPC",
+    badRoll instanceof AuthError && badScore instanceof AuthError && badSubject instanceof AuthError
+      && editClient.calls.rpc.filter(call => call.name === "set_student_mark").length === beforeEdit);
+  const forbiddenEdit = await rejects(() => createSupabaseProvider(fakeClient({ ...world(), rpcResults: {
+    set_student_mark: { data: null, error: { code: "42501", message: "only an active CR can edit a student mark" } },
+  } })).setStudentMark("107126101", "CT1", "Physics", 10, 20));
+  ok("a non-CR edit attempt receives a safe class-rep message",
+    forbiddenEdit instanceof AuthError && /class rep/.test(forbiddenEdit.message) && !/only an active CR/.test(forbiddenEdit.message));
 }
 
 console.log("browser-only editable demo config and independent subject results");
@@ -742,6 +766,30 @@ console.log("browser-only subject-wise result portal");
     windows.length === 12 && windows.find(row => row.assessment === "CT1" && row.course === "Physics").isOpen === true
       && afterClose.find(row => row.assessment === "CT1" && row.course === "Physics").isOpen === false
       && closedSave instanceof AuthError && /submissions are closed/.test(closedSave.message));
+
+  as("portal-a");
+  const studentEdit = await rejects(() => mockProvider.setStudentMark("PDEMO2", "CT1", "Physics", 10, 20));
+  as("portal-cr");
+  await mockProvider.setStudentMark("PDEMO2", "CT1", "Physics", 12, 20);
+  as("portal-b");
+  const afterEdit = await mockProvider.getResults();
+  const editedPhysics = afterEdit.subjects.find(subject => subject.course === "Physics");
+  ok("demo CR can edit a student mark even after that subject window closed",
+    studentEdit instanceof AuthError && editedPhysics.stages[0].score === 12
+      && editedPhysics.stages[0].studentCount === 3 && editedPhysics.stages[0].average === 12.33
+      && editedPhysics.stages[0].median === 12);
+
+  as("portal-cr");
+  const badDemoEdit = await rejects(() => mockProvider.setStudentMark("PDEMO2", "CT1", "Physics", 21, 20));
+  const unknownDemoEdit = await rejects(() => mockProvider.setStudentMark("NOBODY999", "CT1", "Physics", 10, 20));
+  await mockProvider.setStudentMark("PDEMO2", "CT1", "Physics", "", 20);
+  as("portal-b");
+  const afterClear = await mockProvider.getResults();
+  const clearedPhysics = afterClear.subjects.find(subject => subject.course === "Physics");
+  ok("demo invalid edits are refused and a blank clears only that student mark",
+    badDemoEdit instanceof AuthError && unknownDemoEdit instanceof AuthError
+      && clearedPhysics.stages[0].score === null && clearedPhysics.stages[0].studentCount === 2
+      && clearedPhysics.stages[0].median === 12.5);
 
   if (previousStorage) Object.defineProperty(globalThis, "localStorage", previousStorage);
   else delete globalThis.localStorage;

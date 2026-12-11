@@ -45,7 +45,8 @@ backend/
     │   ├── 0007_editable_assessment_courses.sql CR-editable active subjects and per-subject maxima
     │   ├── 0008_subject_relative_grades.sql   independent subject cohorts, ranks, ties and S/A/B/C grades
     │   ├── 0009_personally_pinned_clubs.sql   private own-account club pin set and secure toggle RPCs
-    │   └── 0010_subject_result_portal.sql     six-subject CT1/CT2/total portal, per-subject windows, median and CR marks table
+    │   ├── 0010_subject_result_portal.sql     six-subject CT1/CT2/total portal, per-subject windows, median and CR marks table
+    │   └── 0011_cr_edit_student_marks.sql     CR correction/clear of any student subject mark (roll-number targeted)
     └── tests/
         ├── _supabase_stub.sql                  test-only imitation of Supabase's login tables (never run on real Supabase)
         ├── 0001_identity_and_attendance.test.sql   stage 1 identity and personal-row security tests
@@ -57,7 +58,8 @@ backend/
         ├── 0007_editable_assessment_courses.test.sql editor authorization, atomicity, soft deactivation and reactivation tests
         ├── 0008_subject_relative_grades.test.sql subject-local cohorts, exact cumulative sums and grade-boundary tests
         ├── 0009_personally_pinned_clubs.test.sql own-only pins, active profiles, isolation and secure toggle tests
-        └── 0010_subject_result_portal.test.sql per-subject windows, one-mark saves, median/total stats and CR marks-table tests
+        ├── 0010_subject_result_portal.test.sql per-subject windows, one-mark saves, median/total stats and CR marks-table tests
+        └── 0011_cr_edit_student_marks.test.sql CR-only edit/clear, closed-window corrections, roll targeting and range tests
 ```
 
 ## Run the tests (any time, nothing is installed or changed)
@@ -133,6 +135,11 @@ All six subjects — Maths, Physics, Civil, Mechanical, CS and Energy — now ex
 
 Averages and medians use submitted marks only (blank is not zero), and no rank, grade, tie or other student's raw mark is returned. `get_all_assessment_marks()` is CR-only and returns each active account's roll number plus saved marks — never names, emails or auth IDs. Saving a stage's subject configuration closes all of that stage's subject windows. The browser demo implements the same behaviour in `localStorage`.
 
+### CR edits student marks (migration 0011)
+
+`set_student_mark(p_roll_no, p_assessment, p_course, p_score)` is active-CR-only and targets one active student by roll number — it never accepts an auth UUID. It validates the active subject and maximum, then upserts the mark; a `null` score deletes that student's saved mark for the subject/exam. Corrections are allowed even while the subject window is closed, because the CR is fixing data rather than entering it as a student. The admin **Student marks** table uses this RPC with a per-row Save button; blank + Save clears the mark.
+
+
 
 ### How "username = roll number" works
 Supabase Auth wants an email. Each student's account email is **`<roll number in lowercase>@iceb.local`** (not a real mailbox, never
@@ -167,8 +174,8 @@ What is left is the part only you can do, because it touches your account and yo
 
 ### A. Load the design into your project
 1. Supabase dashboard -> your project -> left menu **SQL Editor** -> **New query**.
-2. Apply `backend/supabase/migrations/0001_identity_and_attendance.sql`, `0002_official_class_attendance.sql`, `0003_student_attendance_view_only.sql`, `0004_extra_classes.sql`, `0005_class_cancellations.sql`, `0006_assessment_results.sql`, `0007_editable_assessment_courses.sql`, `0008_subject_relative_grades.sql`, `0009_personally_pinned_clubs.sql`, and `0010_subject_result_portal.sql` **in that order**. Open each in Notepad or VS Code, copy everything, paste it into the editor, and click **Run**. On an existing project, run only the migrations not applied previously (never re-run an applied migration).
-3. You should see "Success" after each migration. Migration 0002 enables daily attendance recording; 0003 makes students view-only; 0004 enables live extras; 0005 enables not-held classes and holiday declarations; 0006 enables private CT marks; 0007 enables CR-editable subjects and maxima; 0008 enables independent subject ranks and relative grades; 0009 enables own-account personal club pins; 0010 enables the six-subject CT1/CT2/total portal with per-subject windows and medians. Then open **Table Editor**: ten tables (`profiles`, `attendance_marks`, `attendance_settings`, `extra_classes`, `class_cancellations`, `assessment_windows`, `assessment_courses`, `assessment_marks`, `assessment_subject_windows`, `club_pins`), each marked **RLS enabled**. If something errors, send me the red message.
+2. Apply `backend/supabase/migrations/0001_identity_and_attendance.sql`, `0002_official_class_attendance.sql`, `0003_student_attendance_view_only.sql`, `0004_extra_classes.sql`, `0005_class_cancellations.sql`, `0006_assessment_results.sql`, `0007_editable_assessment_courses.sql`, `0008_subject_relative_grades.sql`, `0009_personally_pinned_clubs.sql`, `0010_subject_result_portal.sql`, and `0011_cr_edit_student_marks.sql` **in that order**. Open each in Notepad or VS Code, copy everything, paste it into the editor, and click **Run**. On an existing project, run only the migrations not applied previously (never re-run an applied migration).
+3. You should see "Success" after each migration. Migration 0002 enables daily attendance recording; 0003 makes students view-only; 0004 enables live extras; 0005 enables not-held classes and holiday declarations; 0006 enables private CT marks; 0007 enables CR-editable subjects and maxima; 0008 enables independent subject ranks and relative grades; 0009 enables own-account personal club pins; 0010 enables the six-subject CT1/CT2/total portal with per-subject windows and medians; 0011 lets the CR correct or clear any student's mark. Then open **Table Editor**: ten tables (`profiles`, `attendance_marks`, `attendance_settings`, `extra_classes`, `class_cancellations`, `assessment_windows`, `assessment_courses`, `assessment_marks`, `assessment_subject_windows`, `club_pins`), each marked **RLS enabled**. If something errors, send me the red message.
 
 ### B. Put your secret settings on your PC (never in chat or git)
 1. Copy `backend/.env.example` to `backend/.env.local`.

@@ -296,6 +296,30 @@ export function createSupabaseProvider(client) {
     return normalizeAllMarks(data);
   }
 
+  /* CR correction: blank score removes the saved mark for that subject/exam.
+     The roll number is the only target identifier; no auth UUID is accepted. */
+  async function setStudentMark(rollNo, assessment, course, score, maximum) {
+    if (!isAssessmentStage(assessment) || !isResultCourse(course)) {
+      throw new AuthError(CODES.INVALID, "Choose a valid subject and exam before editing.");
+    }
+    const roll = String(rollNo ?? "").trim();
+    if (!roll || roll.length > 40 || /[\u0000-\u001f\u007f]/.test(roll)) {
+      throw new AuthError(CODES.INVALID, "Choose a valid student roll number.");
+    }
+    let value = null;
+    if (score !== "" && score !== null && score !== undefined) {
+      const { valid, score: parsed, error: validationError } = validateSubjectMark(course, score, maximum);
+      if (!valid) throw new AuthError(CODES.INVALID, validationError);
+      value = parsed;
+    }
+    const { error } = await client.rpc("set_student_mark", {
+      p_roll_no: roll, p_assessment: assessment, p_course: course, p_score: value,
+    });
+    if (error?.code === "42501") throw new AuthError(CODES.INVALID, "Only an active class rep can edit student marks.");
+    if (error?.code === "22023") throw new AuthError(CODES.INVALID, error.message || "Check the roll number and score. No marks were changed.");
+    if (error) throw mapError(error, "Could not save this student mark. Nothing was changed; please try again.");
+  }
+
   /* Personal club pins: both RPCs derive the account from the verified session.
      Only canonical club IDs cross this boundary; no leaderboard or user data. */
   async function getClubPins() {
@@ -333,5 +357,5 @@ export function createSupabaseProvider(client) {
     return () => data.subscription.unsubscribe();
   }
 
-  return { name: "supabase", getSession, signIn, signOut, changePassword, updateDisplayName, requestPasswordReset, signUp, listUsers, resetPassword, createUser, setMustChange, getSessionAttendance, saveSessionAttendance, addExtraClass, deleteExtraClass, cancelClass, deleteCancellation, getAssessmentResult, submitAssessmentMarks, getAssessmentWindows, setAssessmentOpen, getAssessmentConfig, updateAssessmentCourses, getResults, saveSubjectMark, getSubjectWindows, setSubjectOpen, getAllMarks, getClubPins, toggleClubPin, onChange };
+  return { name: "supabase", getSession, signIn, signOut, changePassword, updateDisplayName, requestPasswordReset, signUp, listUsers, resetPassword, createUser, setMustChange, getSessionAttendance, saveSessionAttendance, addExtraClass, deleteExtraClass, cancelClass, deleteCancellation, getAssessmentResult, submitAssessmentMarks, getAssessmentWindows, setAssessmentOpen, getAssessmentConfig, updateAssessmentCourses, getResults, saveSubjectMark, getSubjectWindows, setSubjectOpen, getAllMarks, setStudentMark, getClubPins, toggleClubPin, onChange };
 }

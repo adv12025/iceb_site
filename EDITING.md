@@ -95,8 +95,8 @@ Use the admin tool (`ice-b-admin-next\Admin.bat`) for announcements, notes, link
 | Top-left **My results** button + full-screen results page (`#results`, Esc / Back closes) | `components/Header.jsx`, `components/results/ResultsButton.jsx`, `components/results/ResultsModal.jsx` |
 | Subject-wise loading, per-subject CT1/CT2 inputs, draft preservation, save and refresh behaviour | `components/results/Results.jsx` |
 | Six subject cards with CT1, CT2, total, own mark, maximum, class average, median and submitted count (no rank/grade) | `components/results/SubjectGrades.jsx` |
-| CR-only **Results & subject windows** per-subject open/close switches, student roll-number marks table and active-subject/maxima controls | `components/admin/AssessmentResultsAdmin.jsx` |
-| Subject portal, per-subject submission and CR marks RPCs; legacy 0006/0008 aggregates stay for older tests | `lib/auth/supabaseProvider.js`, `backend/supabase/migrations/0010_subject_result_portal.sql` |
+| CR-only **Results & subject windows** per-subject open/close switches, editable student roll-number marks table and active-subject/maxima controls | `components/admin/AssessmentResultsAdmin.jsx` |
+| Subject portal, per-subject submission, CR marks read/edit RPCs; legacy 0006/0008 aggregates stay for older tests | `lib/auth/supabaseProvider.js`, `backend/supabase/migrations/0010_subject_result_portal.sql`, `0011_cr_edit_student_marks.sql` |
 
 ### Notes section (dropdown inside dropdown)
 Subject dropdown > one dropdown per kind (Slides, Notes, PYQs...) > files. Slides/Notes always expose separate CT1 (default), CT2, and End Sem tabs with unit groups inside. Existing untagged material starts in CT1; assign CT2 on new uploads or map existing IDs in `src/data/note-groups.js`. PYQs are split by exam.

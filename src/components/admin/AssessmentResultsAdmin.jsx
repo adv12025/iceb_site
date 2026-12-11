@@ -14,12 +14,14 @@ const makeDraft = rows => rows.map(row => ({ course: row.course, active: row.is_
 /* CR controls each subject+exam window, the per-exam maxima, and can inspect
    every student's saved marks by roll number (never names or emails). */
 export default function AssessmentResultsAdmin() {
-  const { getAssessmentConfig, updateAssessmentCourses, getSubjectWindows, setSubjectOpen, getAllMarks } = useAuth();
+  const { getAssessmentConfig, updateAssessmentCourses, getSubjectWindows, setSubjectOpen, getAllMarks, setStudentMark } = useAuth();
   const [configs, setConfigs] = useState(EMPTY_CONFIG);
   const [configReady, setConfigReady] = useState(false);
   const [drafts, setDrafts] = useState({ CT1: [], CT2: [] });
   const [windows, setWindows] = useState({});
   const [marks, setMarks] = useState([]);
+  const [edits, setEdits] = useState({});
+  const [rowErrors, setRowErrors] = useState({});
   const [configStage, setConfigStage] = useState("CT1");
   const [marksSubject, setMarksSubject] = useState(RESULT_SUBJECTS[0]?.course || "");
   const [loading, setLoading] = useState(true);
@@ -52,6 +54,9 @@ export default function AssessmentResultsAdmin() {
   }, [getAssessmentConfig, getSubjectWindows, getAllMarks]);
 
   useEffect(() => { reload(); }, [reload]);
+
+  /* Switching the inspected subject starts a fresh edit buffer. */
+  useEffect(() => { setEdits({}); setRowErrors({}); }, [marksSubject]);
 
   const activeWindows = RESULT_STAGES.length * RESULT_SUBJECTS.length;
   const openWindows = Object.values(windows).filter(Boolean).length;
@@ -145,6 +150,72 @@ export default function AssessmentResultsAdmin() {
   const subjectRow = RESULT_SUBJECTS.find(subject => subject.course === marksSubject) || RESULT_SUBJECTS[0];
   const countWith = assessment => marks.filter(student => marksByRoll.get(student.rollNo)?.get(keyFor(assessment, subjectRow.course)) !== undefined).length;
 
+  const editKey = (roll, assessment) => `${roll}\u0000${assessment}`;
+  const savedTextFor = (roll, assessment) => {
+    const value = marksByRoll.get(roll)?.get(keyFor(assessment, subjectRow?.course));
+    return value === undefined ? "" : String(value);
+  };
+  const valueFor = (roll, assessment) => {
+    const key = editKey(roll, assessment);
+    return Object.hasOwn(edits, key) ? edits[key] : savedTextFor(roll, assessment);
+  };
+  const updateMark = (roll, assessment, value) => {
+    setEdits(current => ({ ...current, [editKey(roll, assessment)]: value }));
+    setRowErrors(current => ({ ...current, [roll]: "" }));
+    setNotice("");
+  };
+  const changedFor = student => {
+    if (!subjectRow) return [];
+    return RESULT_STAGES.flatMap(assessment => {
+      const value = valueFor(student.rollNo, assessment);
+      if (value.trim() === savedTextFor(student.rollNo, assessment)) return [];
+      return [{
+        assessment,
+        value: value.trim(),
+        maximum: configFor(assessment, subjectRow.course)?.max_score,
+      }];
+    });
+  };
+  const saveRow = async student => {
+    const changed = changedFor(student);
+    if (!changed.length || busy) return;
+    setBusy(`marks:${student.rollNo}`);
+    setRowErrors(current => ({ ...current, [student.rollNo]: "" }));
+    setNotice("");
+    try {
+      for (const cell of changed) {
+        await setStudentMark(
+          student.rollNo,
+          cell.assessment,
+          subjectRow.course,
+          cell.value === "" ? null : cell.value,
+          cell.maximum,
+        );
+      }
+      setMarks(current => current.map(entry => {
+        if (entry.rollNo !== student.rollNo) return entry;
+        const next = entry.marks.filter(mark =>
+          !(mark.course === subjectRow.course && changed.some(cell => cell.assessment === mark.assessment)));
+        for (const cell of changed) {
+          if (cell.value !== "") next.push({ assessment: cell.assessment, course: subjectRow.course, score: Number(cell.value) });
+        }
+        return { ...entry, marks: next };
+      }));
+      setEdits(current => {
+        const next = { ...current };
+        for (const cell of changed) delete next[editKey(student.rollNo, cell.assessment)];
+        return next;
+      });
+      setNotice(`${student.rollNo} · ${subjectRow.short}: marks saved.`);
+    } catch (reason) {
+      setRowErrors(current => ({ ...current, [student.rollNo]: reason.message || "Could not save this student's marks. Refreshing the table." }));
+      setEdits({});
+      await reload();
+    } finally {
+      setBusy("");
+    }
+  };
+
   return (
     <div className="grid gap-4">
       <section className="rounded-2xl border border-line bg-card p-4 shadow-card sm:p-5">
@@ -212,7 +283,7 @@ export default function AssessmentResultsAdmin() {
         <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-0 flex-1">
             <h2 id="marks-heading" className="text-lg font-bold text-ink">Student marks</h2>
-            <p className="mt-1 text-sm text-mute">CR-only. Roll numbers and saved marks; no names or emails. Choose a subject to inspect.</p>
+            <p className="mt-1 text-sm text-mute">CR-only. Edit any student&apos;s CT1/CT2 mark and save; blank + Save clears that mark. Corrections work even while the subject window is closed. Roll numbers only, no names or emails.</p>
           </div>
           <span className="rounded-full bg-soft px-2.5 py-1 text-xs font-bold text-mute">{marks.length} students</span>
         </div>
@@ -238,26 +309,64 @@ export default function AssessmentResultsAdmin() {
           <>
             <p className="mt-3 text-xs text-mute">{subjectRow?.short}: CT1 submitted {countWith("CT1")} · CT2 submitted {countWith("CT2")} · maximum {numberText((configFor("CT1", subjectRow?.course)?.max_score || 0) + (configFor("CT2", subjectRow?.course)?.max_score || 0))} marks.</p>
             <div className="mt-3 max-h-[32rem] overflow-auto rounded-xl border border-line">
-              <table className="w-full min-w-[520px] border-collapse text-sm">
+              <table className="w-full min-w-[620px] border-collapse text-sm">
                 <thead className="sticky top-0 bg-solid">
                   <tr className="text-left text-[11px] uppercase tracking-wide text-mute">
                     <th className="px-3 py-2 font-semibold">Roll no.</th>
                     {RESULT_STAGES.map(assessment => <th key={assessment} className="px-3 py-2 text-right font-semibold">{assessment}</th>)}
                     <th className="px-3 py-2 text-right font-semibold">Total</th>
+                    <th className="px-3 py-2 text-right font-semibold">Save</th>
                   </tr>
                 </thead>
                 <tbody>
                   {marks.map(student => {
-                    const inner = marksByRoll.get(student.rollNo);
-                    const ct1 = inner?.get(keyFor("CT1", subjectRow?.course));
-                    const ct2 = inner?.get(keyFor("CT2", subjectRow?.course));
-                    const total = ct1 !== undefined && ct2 !== undefined ? ct1 + ct2 : null;
+                    const ct1Text = valueFor(student.rollNo, "CT1");
+                    const ct2Text = valueFor(student.rollNo, "CT2");
+                    const toNumber = text => text.trim() === "" ? null : Number(text);
+                    const ct1 = toNumber(ct1Text);
+                    const ct2 = toNumber(ct2Text);
+                    const total = ct1 !== null && ct2 !== null && Number.isFinite(ct1) && Number.isFinite(ct2) ? ct1 + ct2 : null;
+                    const changed = changedFor(student).length > 0;
+                    const rowSaving = busy === `marks:${student.rollNo}`;
+                    const rowError = rowErrors[student.rollNo];
                     return (
                       <tr key={student.rollNo} className="border-t border-line">
-                        <th scope="row" className="px-3 py-1.5 text-left font-mono text-xs font-semibold text-ink">{student.rollNo}</th>
-                        <td className="px-3 py-1.5 text-right text-ink">{markText(ct1)}</td>
-                        <td className="px-3 py-1.5 text-right text-ink">{markText(ct2)}</td>
+                        <th scope="row" className="px-3 py-1.5 text-left font-mono text-xs font-semibold text-ink">
+                          {student.rollNo}
+                          {rowError && <span className="mt-1 block max-w-[14rem] whitespace-normal text-[11px] font-medium text-rose-400" role="alert">{rowError}</span>}
+                        </th>
+                        {RESULT_STAGES.map(assessment => {
+                          const maximum = configFor(assessment, subjectRow?.course)?.max_score;
+                          return (
+                            <td key={assessment} className="px-2 py-1.5 text-right">
+                              <input
+                                type="number"
+                                inputMode="decimal"
+                                min="0"
+                                max={maximum || undefined}
+                                step="any"
+                                autoComplete="off"
+                                aria-label={`${student.rollNo} ${subjectRow?.short} ${assessment} mark`}
+                                value={assessment === "CT1" ? ct1Text : ct2Text}
+                                disabled={rowSaving}
+                                onChange={event => updateMark(student.rollNo, assessment, event.target.value)}
+                                placeholder="—"
+                                className="w-20 rounded-lg border border-line bg-solid px-2 py-1.5 text-right text-sm text-ink outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 disabled:opacity-60 dark:focus:border-sky-400"
+                              />
+                            </td>
+                          );
+                        })}
                         <td className="px-3 py-1.5 text-right font-semibold text-ink">{markText(total)}</td>
+                        <td className="px-3 py-1.5 text-right">
+                          <button
+                            type="button"
+                            onClick={() => saveRow(student)}
+                            disabled={!changed || !!busy}
+                            className="rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-blue-700 dark:hover:bg-blue-600"
+                          >
+                            {rowSaving ? "Saving…" : "Save"}
+                          </button>
+                        </td>
                       </tr>
                     );
                   })}

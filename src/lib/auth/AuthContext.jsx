@@ -66,6 +66,7 @@ export function AuthProvider({ children }) {
     getSubjectWindows: () => auth.getSubjectWindows(),
     setSubjectOpen: (assessment, course, isOpen) => auth.setSubjectOpen(assessment, course, isOpen),
     getAllMarks: () => auth.getAllMarks(),
+    setStudentMark: (rollNo, assessment, course, score, maximum) => auth.setStudentMark(rollNo, assessment, course, score, maximum),
     /* Own-only personal club pins. Guests browse clubs but must sign in to save. */
     getClubPins,
     toggleClubPin,

@@ -592,6 +592,31 @@ async function getAllMarks() {
   return normalizeAllMarks(rows);
 }
 
+async function setStudentMark(rollNo, assessment, course, score, maximum) {
+  await requireCR();
+  if (!isAssessmentStage(assessment) || !isResultCourse(course)) {
+    throw new AuthError(CODES.INVALID, "Choose a valid subject and exam before editing.");
+  }
+  const roll = String(rollNo ?? "").trim();
+  const target = Object.values(read(USERS, {})).find(account =>
+    account.rollNo === roll && account.isActive !== false && account.rollNo !== "107125028");
+  if (!roll || !target) throw new AuthError(CODES.INVALID, "Choose an active student roll number.");
+  const config = demoConfig(assessment).find(row => row.course === course && row.is_active);
+  if (!config) throw new AuthError(CODES.INVALID, "This subject is not active in the selected assessment.");
+  const store = read(ASSESSMENT_MARKS, {});
+  const current = store[target.id]?.[assessment] || {};
+  if (score === "" || score === null || score === undefined) {
+    const rest = { ...current };
+    delete rest[course];
+    write(ASSESSMENT_MARKS, { ...store, [target.id]: { ...store[target.id], [assessment]: rest } });
+    return;
+  }
+  const limit = Number(maximum);
+  const { valid, score: parsed, error } = validateSubjectMark(course, score, Number.isFinite(limit) && limit > 0 ? Math.min(limit, config.max_score) : config.max_score);
+  if (!valid) throw new AuthError(CODES.INVALID, error);
+  write(ASSESSMENT_MARKS, { ...store, [target.id]: { ...store[target.id], [assessment]: { ...current, [course]: parsed } } });
+}
+
 /* Called when the session changes in ANOTHER tab (log in/out there updates this tab too). Returns an unsubscribe function. */
 function onChange(callback) {
   const handler = e => { if (e.key === SESSION || e.key === null) getSession().then(callback); };
@@ -599,4 +624,4 @@ function onChange(callback) {
   return () => removeEventListener("storage", handler);
 }
 
-export const mockProvider = { name: "mock (this browser only)", getSession, signIn, signOut, changePassword, updateDisplayName, requestPasswordReset, signUp, listUsers, resetPassword, createUser, setMustChange, getSessionAttendance, saveSessionAttendance, addExtraClass, deleteExtraClass, cancelClass, deleteCancellation, getAssessmentResult, submitAssessmentMarks, getAssessmentWindows, setAssessmentOpen, getAssessmentConfig, updateAssessmentCourses, getResults, saveSubjectMark, getSubjectWindows, setSubjectOpen, getAllMarks, getClubPins, toggleClubPin, onChange };
+export const mockProvider = { name: "mock (this browser only)", getSession, signIn, signOut, changePassword, updateDisplayName, requestPasswordReset, signUp, listUsers, resetPassword, createUser, setMustChange, getSessionAttendance, saveSessionAttendance, addExtraClass, deleteExtraClass, cancelClass, deleteCancellation, getAssessmentResult, submitAssessmentMarks, getAssessmentWindows, setAssessmentOpen, getAssessmentConfig, updateAssessmentCourses, getResults, saveSubjectMark, getSubjectWindows, setSubjectOpen, getAllMarks, setStudentMark, getClubPins, toggleClubPin, onChange };
