@@ -22,6 +22,7 @@ export default function AssessmentResultsAdmin() {
   const [marks, setMarks] = useState([]);
   const [edits, setEdits] = useState({});
   const [rowErrors, setRowErrors] = useState({});
+  const [sort, setSort] = useState({ key: "roll", dir: "asc" });
   const [configStage, setConfigStage] = useState("CT1");
   const [marksSubject, setMarksSubject] = useState(RESULT_SUBJECTS[0]?.course || "");
   const [loading, setLoading] = useState(true);
@@ -137,6 +138,23 @@ export default function AssessmentResultsAdmin() {
   const selectedMaximum = selectedRows.reduce((sum, row) => sum + (Number(row.max) || 0), 0);
   const configBusy = busy === `config:${configStage}`;
 
+  const sortHeader = (label, key, align = "left") => (
+    <th
+      scope="col"
+      aria-sort={sort.key === key ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
+      className={cx("px-3 py-2 font-semibold", align === "right" ? "text-right" : "text-left")}
+    >
+      <button
+        type="button"
+        onClick={() => changeSort(key)}
+        className={cx("inline-flex items-center gap-1 uppercase tracking-wide transition hover:text-ink", sort.key === key ? "text-ink" : "text-mute")}
+      >
+        {label}
+        <span aria-hidden="true" className="text-[9px]">{sort.key === key ? (sort.dir === "asc" ? "▲" : "▼") : "↕"}</span>
+      </button>
+    </th>
+  );
+
   const marksByRoll = useMemo(() => {
     const map = new Map();
     for (const student of marks) {
@@ -149,6 +167,42 @@ export default function AssessmentResultsAdmin() {
 
   const subjectRow = RESULT_SUBJECTS.find(subject => subject.course === marksSubject) || RESULT_SUBJECTS[0];
   const countWith = assessment => marks.filter(student => marksByRoll.get(student.rollNo)?.get(keyFor(assessment, subjectRow.course)) !== undefined).length;
+
+  const changeSort = key => {
+    setSort(current => current.key === key
+      ? { key, dir: current.dir === "asc" ? "desc" : "asc" }
+      : { key, dir: key === "roll" ? "asc" : "desc" });
+  };
+
+  /* Sorting follows saved marks. Unsaved input does not move rows mid-edit;
+     saving applies the new order. Rows without a mark always sit at the end. */
+  const visibleMarks = useMemo(() => {
+    const valueForSort = (student, assessment) => {
+      const saved = marksByRoll.get(student.rollNo)?.get(keyFor(assessment, subjectRow?.course));
+      if (saved === undefined) return null;
+      const number = Number(saved);
+      return Number.isFinite(number) ? number : null;
+    };
+    const totalForSort = student => {
+      const ct1 = valueForSort(student, "CT1");
+      const ct2 = valueForSort(student, "CT2");
+      return ct1 === null || ct2 === null ? null : ct1 + ct2;
+    };
+    const sorted = [...marks];
+    sorted.sort((a, b) => {
+      if (sort.key === "roll") {
+        return sort.dir === "asc" ? a.rollNo.localeCompare(b.rollNo) : b.rollNo.localeCompare(a.rollNo);
+      }
+      const direction = sort.dir === "asc" ? 1 : -1;
+      const av = sort.key === "total" ? totalForSort(a) : valueForSort(a, sort.key);
+      const bv = sort.key === "total" ? totalForSort(b) : valueForSort(b, sort.key);
+      if (av === null && bv === null) return a.rollNo.localeCompare(b.rollNo);
+      if (av === null) return 1;
+      if (bv === null) return -1;
+      return (av - bv) * direction || a.rollNo.localeCompare(b.rollNo);
+    });
+    return sorted;
+  }, [marks, sort, marksByRoll, subjectRow]);
 
   const editKey = (roll, assessment) => `${roll}\u0000${assessment}`;
   const savedTextFor = (roll, assessment) => {
@@ -303,6 +357,8 @@ export default function AssessmentResultsAdmin() {
           ))}
         </div>
 
+        <p className="mt-2 text-xs text-mute">Click <b className="text-ink">Roll no.</b>, <b className="text-ink">CT1</b>, <b className="text-ink">CT2</b> or <b className="text-ink">Total</b> to sort; click again to reverse. Rows without that mark stay at the end.</p>
+
         {loading && marks.length === 0 ? (
           <p className="mt-4 rounded-xl border border-dashed border-line p-6 text-center text-sm text-mute">Loading student marks…</p>
         ) : (
@@ -312,14 +368,15 @@ export default function AssessmentResultsAdmin() {
               <table className="w-full min-w-[620px] border-collapse text-sm">
                 <thead className="sticky top-0 bg-solid">
                   <tr className="text-left text-[11px] uppercase tracking-wide text-mute">
-                    <th className="px-3 py-2 font-semibold">Roll no.</th>
-                    {RESULT_STAGES.map(assessment => <th key={assessment} className="px-3 py-2 text-right font-semibold">{assessment}</th>)}
-                    <th className="px-3 py-2 text-right font-semibold">Total</th>
+                    {sortHeader("Roll no.", "roll")}
+                    {sortHeader("CT1", "CT1", "right")}
+                    {sortHeader("CT2", "CT2", "right")}
+                    {sortHeader("Total", "total", "right")}
                     <th className="px-3 py-2 text-right font-semibold">Save</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {marks.map(student => {
+                  {visibleMarks.map(student => {
                     const ct1Text = valueFor(student.rollNo, "CT1");
                     const ct2Text = valueFor(student.rollNo, "CT2");
                     const toNumber = text => text.trim() === "" ? null : Number(text);
