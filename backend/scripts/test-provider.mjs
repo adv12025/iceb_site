@@ -33,6 +33,14 @@ let pass = 0, fail = 0;
 const ok = (name, cond, extra = "") => { if (cond) { pass++; console.log("  PASS ", name); } else { fail++; console.log("  FAIL ", name, extra); } };
 const rejects = async (fn) => { try { await fn(); return null; } catch (e) { return e; } };
 
+console.log("lazy provider forwarding");
+{
+  const code = readFileSync(join(src, "provider.js"), "utf8");
+  ok("live lazy wrapper forwards every subject-portal method",
+    ["getResults", "saveSubjectMark", "getSubjectWindows", "setSubjectOpen", "getAllMarks"]
+      .every(name => code.includes(`call("${name}")`)));
+}
+
 /* ---- a fake Supabase client ---- */
 function fakeClient({ accounts = {}, profiles = {}, failWith = null, rpcResults = {}, windows = [{ assessment: "CT1", is_open: false }, { assessment: "CT2", is_open: false }], subjectWindows = [{ assessment: "CT1", course: "Physics", is_open: true }, { assessment: "CT2", course: "Physics", is_open: false }] } = {}) {
   const calls = { signIn: [], update: [], signOut: 0, rpc: [] };

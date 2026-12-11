@@ -27,6 +27,8 @@ function lazy(load) {
     getAssessmentResult: call("getAssessmentResult"), submitAssessmentMarks: call("submitAssessmentMarks"),
     getAssessmentWindows: call("getAssessmentWindows"), setAssessmentOpen: call("setAssessmentOpen"),
     getAssessmentConfig: call("getAssessmentConfig"), updateAssessmentCourses: call("updateAssessmentCourses"),
+    getResults: call("getResults"), saveSubjectMark: call("saveSubjectMark"),
+    getSubjectWindows: call("getSubjectWindows"), setSubjectOpen: call("setSubjectOpen"), getAllMarks: call("getAllMarks"),
     getClubPins: call("getClubPins"), toggleClubPin: call("toggleClubPin"),
     onChange(callback) {
       let off, dead = false;
