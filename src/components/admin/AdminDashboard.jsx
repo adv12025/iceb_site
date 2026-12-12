@@ -12,7 +12,7 @@ import { cx } from "@/components/ui";
 
 /* Admin dashboard: official daily attendance plus the existing account tools. CR only. */
 export default function AdminDashboard({ user, onSignOut, timetable, changes, extraItems, cancellations, extrasLoading, extrasError, onExtrasChanged }) {
-  const { listUsers, createUser, setMustChange, setStudentRole, setStudentActive } = useAuth();
+  const { listUsers, createUser, createPasswordResetCode, setMustChange, setStudentRole, setStudentActive } = useAuth();
   const [tab, setTab] = useState("attendance");
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -40,12 +40,15 @@ export default function AdminDashboard({ user, onSignOut, timetable, changes, ex
   const notify = (type, text) => { setNotice({ type, text }); setTimeout(() => setNotice(null), 6000); };
 
   const handleReset = async (rollNo) => {
-    const command = `cd C:\\Users\\Aditya\\ice-b-hub-next\\backend\nnode scripts\\create-students.mjs --reset ${rollNo}`;
+    setResetBusy(s => new Set(s).add(rollNo));
+    setNotice(null);
     try {
-      await navigator.clipboard.writeText(command);
-      notify("ok", `Reset command copied for ${rollNo}. Run it in PowerShell on your PC; it prints a new temporary password.`);
-    } catch {
-      notify("error", `Run this in PowerShell on your PC: ${command.replace(/\n/g, " && ")}`);
+      const result = await createPasswordResetCode(rollNo);
+      notify("ok", `Reset code for ${rollNo}: <b>${result.code}</b>. It expires in ${result.ttlMinutes} minutes and works once. The student opens /reset, enters their roll number, this code and a new password.`);
+    } catch (e) {
+      notify("error", e.message || "Could not create a reset code.");
+    } finally {
+      setResetBusy(s => { const n = new Set(s); n.delete(rollNo); return n; });
     }
   };
 
@@ -172,7 +175,7 @@ export default function AdminDashboard({ user, onSignOut, timetable, changes, ex
             )}
 
             <p className="mt-4 text-xs leading-relaxed text-mute">
-              Role and access changes are live. Disabled accounts are blocked immediately and signed out on their next page load. New accounts and password resets still run from the PC script because they need the secret key.
+              Role and access changes are live. Disabled accounts are blocked immediately and signed out on their next page load. Reset codes come from the reset-password Edge Function; new accounts and the fallback password reset still run from the PC script.
             </p>
           </div>
         )}

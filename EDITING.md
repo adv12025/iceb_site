@@ -64,6 +64,7 @@ Use the admin tool (`ice-b-admin-next\Admin.bat`) for announcements, notes, link
 | Display-name and password settings | `components/auth/UserSettings.jsx` |
 | Top-bar Log in / avatar menu + Attendance / Results / Settings entries | `components/auth/UserMenu.jsx` |
 | CR account list, make/remove class rep, disable/enable access, force password change | `components/admin/AdminDashboard.jsx`, `components/admin/StudentCard.jsx`, `backend/supabase/migrations/0013_account_access_controls.sql` |
+| One-time reset codes: CR button, public `/reset` page, Edge Function, hashed codes table | `components/admin/StudentCard.jsx`, `app/reset/page.jsx`, `lib/auth/resetCode.js`, `backend/supabase/functions/reset-password/index.ts`, `backend/supabase/migrations/0014_password_reset_codes.sql` |
 
 ### Attendance tracker (view-only for students; all records managed by the CR)
 | What you see | File |

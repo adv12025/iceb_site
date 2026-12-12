@@ -49,7 +49,8 @@ backend/
     │   ├── 0010_subject_result_portal.sql     six-subject CT1/CT2/total portal, per-subject windows, median and CR marks table
     │   ├── 0011_cr_edit_student_marks.sql     CR correction/clear of any student subject mark (roll-number targeted)
     │   ├── 0012_content_publishing.sql        DB-backed notes/announcements/links/archive + weekly timetable, public read RPC
-    │   └── 0013_account_access_controls.sql   CR account list, promote/demote, disable/re-enable and password flag
+    │   ├── 0013_account_access_controls.sql   CR account list, promote/demote, disable/re-enable and password flag
+    │   └── 0014_password_reset_codes.sql      hashed one-time reset codes (Edge Function only)
     ├── storage/
     │   └── content_bucket.sql                 public-read/CR-write Supabase Storage bucket (run after 0012)
     └── tests/
@@ -66,7 +67,8 @@ backend/
         ├── 0010_subject_result_portal.test.sql per-subject windows, one-mark saves, median/total stats and CR marks-table tests
         ├── 0011_cr_edit_student_marks.test.sql CR-only edit/clear, closed-window corrections, roll targeting and range tests
         ├── 0012_content_publishing.test.sql public reads, CR-only writes, URL safety, timetable and archive tests
-        └── 0013_account_access_controls.test.sql CR-only account list, role/access changes, self-protection and flag tests
+        ├── 0013_account_access_controls.test.sql CR-only account list, role/access changes, self-protection and flag tests
+        └── 0014_password_reset_codes.test.sql hashed codes, RLS/no direct grants and account-cascade tests
 ```
 
 ## Run the tests (any time, nothing is installed or changed)
@@ -163,6 +165,20 @@ Run order for an existing project:
 
 `list_students()` is active-CR-only and returns every profile's roll number, optional nickname, role, active flag and forced-change flag — no emails or auth IDs. `set_student_role(roll, role)` promotes/demotes another account, `set_student_active(roll, active)` disables or re-enables it, and `set_student_must_change(roll, flag)` controls the first-login password change. A CR cannot demote or disable their own account, so the class always keeps an admin. A disabled profile cannot log in: the site rejects the session, and every RPC independently checks `is_active`, so existing tabs lose write access immediately. New accounts and password resets still run from `backend/scripts/create-students.mjs` because they need the Supabase service key.
 
+### One-time password reset codes (migration 0014 + Edge Function)
+
+The CR clicks **Create reset code** on an account. The **`reset-password` Edge Function** verifies the caller is an active CR, makes an 8-character code, stores only its SHA-256 hash in `password_reset_codes` (15-minute expiry, single use, 5 wrong attempts), and returns the plain code once. The student opens `/reset`, enters roll + code + new password; the same function validates the hash and sets the password with the Auth admin API, then clears the forced-change flag. The service key exists only inside the function — never in the browser, the repository or the site bundle.
+
+Deployment (one time):
+
+1. Apply `0014_password_reset_codes.sql` in the Supabase SQL Editor.
+2. Supabase Dashboard → **Edge Functions** → **Create function** → name `reset-password` → paste `backend/supabase/functions/reset-password/index.ts` → Deploy. (CLI: `supabase functions deploy reset-password`.)
+3. In the function settings, disable **Verify JWT** for this function; the code does its own CR/role check for `create` and the `reset` action is intentionally public. `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided to Edge Functions by default.
+4. Test: create a code for a test roll, open `/reset/?` through the site, and set a new password.
+
+The PC script `create-students.mjs --reset` remains as a fallback if the Edge Function is unavailable.
+
+
 
 
 
@@ -199,8 +215,8 @@ What is left is the part only you can do, because it touches your account and yo
 
 ### A. Load the design into your project
 1. Supabase dashboard -> your project -> left menu **SQL Editor** -> **New query**.
-2. Apply `backend/supabase/migrations/0001_identity_and_attendance.sql`, `0002_official_class_attendance.sql`, `0003_student_attendance_view_only.sql`, `0004_extra_classes.sql`, `0005_class_cancellations.sql`, `0006_assessment_results.sql`, `0007_editable_assessment_courses.sql`, `0008_subject_relative_grades.sql`, `0009_personally_pinned_clubs.sql`, `0010_subject_result_portal.sql`, `0011_cr_edit_student_marks.sql`, `0012_content_publishing.sql`, and `0013_account_access_controls.sql` **in that order**; then run `backend/supabase/storage/content_bucket.sql` once. Open each in Notepad or VS Code, copy everything, paste it into the editor, and click **Run**. On an existing project, run only the migrations not applied previously (never re-run an applied migration).
-3. You should see "Success" after each migration. Migration 0002 enables daily attendance recording; 0003 makes students view-only; 0004 enables live extras; 0005 enables not-held classes and holiday declarations; 0006 enables private CT marks; 0007 enables CR-editable subjects and maxima; 0008 enables independent subject ranks and relative grades; 0009 enables own-account personal club pins; 0010 enables the six-subject CT1/CT2/total portal with per-subject windows and medians; 0011 lets the CR correct or clear any student's mark; 0012 + storage add online content publishing and file uploads; 0013 adds online role/access controls. Then open **Table Editor**: twelve tables (`profiles`, `attendance_marks`, `attendance_settings`, `extra_classes`, `class_cancellations`, `assessment_windows`, `assessment_courses`, `assessment_marks`, `assessment_subject_windows`, `club_pins`, `content_items`, `content_settings`), each marked **RLS enabled**. If something errors, send me the red message. After 0012, run `node scripts/import-content.mjs` then `--apply` in `backend` to copy the current `content.json` into the database.
+2. Apply `backend/supabase/migrations/0001_identity_and_attendance.sql`, `0002_official_class_attendance.sql`, `0003_student_attendance_view_only.sql`, `0004_extra_classes.sql`, `0005_class_cancellations.sql`, `0006_assessment_results.sql`, `0007_editable_assessment_courses.sql`, `0008_subject_relative_grades.sql`, `0009_personally_pinned_clubs.sql`, `0010_subject_result_portal.sql`, `0011_cr_edit_student_marks.sql`, `0012_content_publishing.sql`, `0013_account_access_controls.sql`, and `0014_password_reset_codes.sql` **in that order**; then run `backend/supabase/storage/content_bucket.sql` once and deploy the `reset-password` Edge Function. Open each in Notepad or VS Code, copy everything, paste it into the editor, and click **Run**. On an existing project, run only the migrations not applied previously (never re-run an applied migration).
+3. You should see "Success" after each migration. Migration 0002 enables daily attendance recording; 0003 makes students view-only; 0004 enables live extras; 0005 enables not-held classes and holiday declarations; 0006 enables private CT marks; 0007 enables CR-editable subjects and maxima; 0008 enables independent subject ranks and relative grades; 0009 enables own-account personal club pins; 0010 enables the six-subject CT1/CT2/total portal with per-subject windows and medians; 0011 lets the CR correct or clear any student's mark; 0012 + storage add online content publishing and file uploads; 0013 adds online role/access controls; 0014 adds one-time reset codes. Then open **Table Editor**: thirteen tables (`profiles`, `attendance_marks`, `attendance_settings`, `extra_classes`, `class_cancellations`, `assessment_windows`, `assessment_courses`, `assessment_marks`, `assessment_subject_windows`, `club_pins`, `content_items`, `content_settings`, `password_reset_codes`), each marked **RLS enabled**. If something errors, send me the red message. After 0012, run `node scripts/import-content.mjs` then `--apply` in `backend` to copy the current `content.json` into the database.
 
 ### B. Put your secret settings on your PC (never in chat or git)
 1. Copy `backend/.env.example` to `backend/.env.local`.

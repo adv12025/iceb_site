@@ -4,6 +4,7 @@ import { SITE } from "@/data/site";
 import { AUTH } from "@/lib/auth/config";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { checkRollNo, validateReset } from "@/lib/auth/validate";
+import { href } from "@/components/ui";
 import Field from "./Field";
 import SubmitButton from "./SubmitButton";
 import { useAuthForm } from "./useAuthForm";
@@ -78,6 +79,7 @@ function ContactReset({ back }) {
           </button>
         </div>
         {back}
+        <a href={href("reset")} className="justify-self-center text-sm font-semibold text-accent hover:underline">I have a reset code →</a>
       </div>
     );
 
@@ -89,6 +91,7 @@ function ContactReset({ back }) {
         hint="The same roll number you use to log in." />
       <SubmitButton busy={busy}>Request reset</SubmitButton>
       {back}
+      <a href={href("reset")} className="justify-self-center text-sm font-semibold text-accent hover:underline">I have a reset code →</a>
     </form>
   );
 }

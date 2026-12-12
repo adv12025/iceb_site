@@ -109,13 +109,13 @@ console.log("lazy provider forwarding");
   ok("live lazy wrapper forwards every subject-portal method",
     ["getResults", "saveSubjectMark", "getSubjectWindows", "setSubjectOpen", "getAllMarks", "setStudentMark",
       "getContent", "addContentItem", "deleteContentItem", "setWeeklyTimetable", "clearWeeklyTimetable", "uploadContentFile",
-      "setStudentRole", "setStudentActive"]
+      "setStudentRole", "setStudentActive", "createPasswordResetCode"]
       .every(name => code.includes(`call("${name}")`)));
 }
 
 /* ---- a fake Supabase client ---- */
-function fakeClient({ accounts = {}, profiles = {}, failWith = null, rpcResults = {}, windows = [{ assessment: "CT1", is_open: false }, { assessment: "CT2", is_open: false }], subjectWindows = [{ assessment: "CT1", course: "Physics", is_open: true }, { assessment: "CT2", course: "Physics", is_open: false }] } = {}) {
-  const calls = { signIn: [], update: [], signOut: 0, rpc: [], uploads: [] };
+function fakeClient({ accounts = {}, profiles = {}, failWith = null, rpcResults = {}, functionResult = { data: { ok: true, code: "ABCD2345", expiresAt: "2026-12-12T00:15:00Z", ttlMinutes: 15 }, error: null }, windows = [{ assessment: "CT1", is_open: false }, { assessment: "CT2", is_open: false }], subjectWindows = [{ assessment: "CT1", course: "Physics", is_open: true }, { assessment: "CT2", course: "Physics", is_open: false }] } = {}) {
+  const calls = { signIn: [], update: [], signOut: 0, rpc: [], uploads: [], functions: [] };
   let session = null;
   const listeners = [];
   const client = {
@@ -131,6 +131,12 @@ function fakeClient({ accounts = {}, profiles = {}, failWith = null, rpcResults 
             return { data: { publicUrl: `https://example.supabase.co/storage/v1/object/public/${bucket}/${path}` } };
           },
         };
+      },
+    },
+    functions: {
+      async invoke(name, options) {
+        calls.functions.push({ name, body: options?.body });
+        return functionResult;
       },
     },
     auth: {
@@ -297,6 +303,24 @@ console.log("account access controls");
   const badRoll = await rejects(() => p.setStudentActive("", false));
   ok("invalid roles and rolls are refused before any RPC",
     badRole instanceof AuthError && badRoll instanceof AuthError && c.calls.rpc.length === before);
+
+  const resetCode = await p.createPasswordResetCode(" 110126002 ");
+  const functionCall = c.calls.functions[0];
+  ok("reset-code creation calls the edge function with only action and trimmed roll",
+    functionCall?.name === "reset-password" && functionCall.body.action === "create"
+      && functionCall.body.rollNo === "110126002" && Object.keys(functionCall.body).length === 2
+      && resetCode.code === "ABCD2345" && resetCode.ttlMinutes === 15);
+  const beforeFunction = c.calls.functions.length;
+  const badFunctionRoll = await rejects(() => p.createPasswordResetCode(""));
+  ok("an empty roll is refused before calling the reset function",
+    badFunctionRoll instanceof AuthError && c.calls.functions.length === beforeFunction);
+  const functionErrorProvider = createSupabaseProvider(fakeClient({ ...world(), functionResult: {
+    data: null,
+    error: { message: "Edge Function returned a non-2xx status code", context: { json: async () => ({ error: "No account with that roll number." }) } },
+  } }));
+  const functionError = await rejects(() => functionErrorProvider.createPasswordResetCode("110126002"));
+  ok("an edge-function error message is shown without raw internals",
+    functionError instanceof AuthError && /No account with that roll number/.test(functionError.message));
 
   const forbidden = await rejects(() => createSupabaseProvider(fakeClient({ ...world(), rpcResults: {
     set_student_role: { data: null, error: { code: "42501", message: "only an active CR can change a role" } },

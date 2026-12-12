@@ -45,6 +45,7 @@ export function AuthProvider({ children }) {
     /* CR-only tools: list students, reset a password, create an account, force password change */
     listUsers: () => auth.listUsers(),
     resetUserPassword: (rollNo) => auth.resetPassword(rollNo),
+    createPasswordResetCode: (rollNo) => auth.createPasswordResetCode(rollNo),
     createUser: (rollNo, password, name) => auth.createUser(rollNo, password, name),
     setMustChange: (rollNo, flag) => auth.setMustChange(rollNo, flag),
     setStudentRole: (rollNo, role) => auth.setStudentRole(rollNo, role),

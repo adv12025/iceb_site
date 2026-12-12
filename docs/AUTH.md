@@ -196,6 +196,7 @@ export const myProvider = {
   setWeeklyTimetable(timetable),               // active CR only -> void
   clearWeeklyTimetable(),                      // active CR only -> void
   uploadContentFile(file, folder),             // active CR only -> public URL
+  createPasswordResetCode(rollNo),             // active CR only -> { code, expiresAt, ttlMinutes } from the Edge Function
 
   // Own-only personal club pins; never accepts a target user ID or returns aggregate/admin data:
   getClubPins(),                              // -> string[] containing only the caller's canonical club IDs
@@ -216,6 +217,9 @@ For CT1/CT2, `marks` and `courses` are derived from those own subjects only: the
 The **current student UI and admin results panel use migration 0010 instead**: `getResults()` returns six subjects, each with `stages` (per-exam `score`, `maximum`, `isOpen`, `studentCount`, `average`, `median`) and a `total` (`score`, `maximum`, `complete`, `average`, `median`, `studentCount`). `saveSubjectMark` saves exactly one subject mark and requires that subject's window to be open; the CR toggles windows with `setSubjectOpen`, reads every student's roll-number-only marks through `getAllMarks`, and can correct or clear any student's mark with `setStudentMark` from migration 0011 (allowed even while the window is closed). Averages and medians use submitted marks only, blanks stay `null` (never zero), and no rank, grade or leaderboard exists. The legacy 0008 grade methods remain for their tests and older callers.
 
 Content publishing (migration 0012) uses `getContent()` for the public shape shared with `content.json`, and CR-only `addContentItem`, `deleteContentItem`, `setWeeklyTimetable`, `clearWeeklyTimetable`. `uploadContentFile` uploads directly to the public `content` Storage bucket with the CR's session; it validates 50 MB and a PDF/PPT/DOC/image MIME allowlist and returns the public URL. The browser never receives the service key or any GitHub credential.
+
+Password reset (migration 0014 + the `reset-password` Edge Function): `createPasswordResetCode(rollNo)` returns a one-time 8-character code valid for 15 minutes; the student redeems it on `/reset` via `redeemPasswordReset({ rollNo, code, password })`. Only the SHA-256 hash is stored. The function holds the service key, verifies the CR for creation, allows the public redemption action, caps wrong attempts, and clears the forced-change flag after a successful reset.
+
 
 
 

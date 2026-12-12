@@ -197,6 +197,16 @@ async function setMustChange(rollNo, flag) {
   return publicUser(updated);
 }
 
+/* Browser-only stand-in for the reset-password Edge Function. It shows a code,
+   but demo mode has no server that could redeem it. */
+async function createPasswordResetCode(rollNo) {
+  await requireCR();
+  const roll = normRoll(rollNo);
+  const users = read(USERS, {});
+  if (!users[roll]) throw new AuthError(CODES.INVALID, "No account for that roll number.");
+  return { code: "DEMO1234", expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(), ttlMinutes: 15 };
+}
+
 /* CR promotes/demotes another account. CR only; self changes are refused. */
 async function setStudentRole(rollNo, role) {
   const me = await requireCR();
@@ -714,4 +724,4 @@ function onChange(callback) {
   return () => removeEventListener("storage", handler);
 }
 
-export const mockProvider = { name: "mock (this browser only)", getSession, signIn, signOut, changePassword, updateDisplayName, requestPasswordReset, signUp, listUsers, resetPassword, createUser, setMustChange, setStudentRole, setStudentActive, getSessionAttendance, saveSessionAttendance, addExtraClass, deleteExtraClass, cancelClass, deleteCancellation, getAssessmentResult, submitAssessmentMarks, getAssessmentWindows, setAssessmentOpen, getAssessmentConfig, updateAssessmentCourses, getResults, saveSubjectMark, getSubjectWindows, setSubjectOpen, getAllMarks, setStudentMark, getContent, addContentItem, deleteContentItem, setWeeklyTimetable, clearWeeklyTimetable, uploadContentFile, getClubPins, toggleClubPin, onChange };
+export const mockProvider = { name: "mock (this browser only)", getSession, signIn, signOut, changePassword, updateDisplayName, requestPasswordReset, signUp, listUsers, resetPassword, createUser, createPasswordResetCode, setMustChange, setStudentRole, setStudentActive, getSessionAttendance, saveSessionAttendance, addExtraClass, deleteExtraClass, cancelClass, deleteCancellation, getAssessmentResult, submitAssessmentMarks, getAssessmentWindows, setAssessmentOpen, getAssessmentConfig, updateAssessmentCourses, getResults, saveSubjectMark, getSubjectWindows, setSubjectOpen, getAllMarks, setStudentMark, getContent, addContentItem, deleteContentItem, setWeeklyTimetable, clearWeeklyTimetable, uploadContentFile, getClubPins, toggleClubPin, onChange };
