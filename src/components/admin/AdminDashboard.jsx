@@ -19,6 +19,7 @@ export default function AdminDashboard({ user, onSignOut, timetable, changes, ex
   const [notice, setNotice] = useState(null);   // { type: "ok" | "error", text: string }
   const [showCreate, setShowCreate] = useState(false);
   const [resetBusy, setResetBusy] = useState(new Set());
+  const [resetCode, setResetCode] = useState(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -44,7 +45,8 @@ export default function AdminDashboard({ user, onSignOut, timetable, changes, ex
     setNotice(null);
     try {
       const result = await createPasswordResetCode(rollNo);
-      notify("ok", `Reset code for ${rollNo}: <b>${result.code}</b>. It expires in ${result.ttlMinutes} minutes and works once. The student opens /reset, enters their roll number, this code and a new password.`);
+      setResetCode({ rollNo, ...result });
+      notify("ok", `Reset code created for ${rollNo}.`);
     } catch (e) {
       notify("error", e.message || "Could not create a reset code.");
     } finally {
@@ -180,6 +182,23 @@ export default function AdminDashboard({ user, onSignOut, timetable, changes, ex
           </div>
         )}
       </div>
+
+      {resetCode && (
+        <div className="fixed inset-x-3 bottom-4 z-50 mx-auto max-w-lg rounded-2xl border border-emerald-500/30 bg-card p-4 shadow-2xl" role="dialog" aria-label="Password reset code">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-ink">Reset code for {resetCode.rollNo}</p>
+              <code className="mt-2 block text-2xl font-bold tracking-[0.18em] text-emerald-400">{resetCode.code}</code>
+              <p className="mt-1 text-xs leading-relaxed text-mute">Valid {resetCode.ttlMinutes || 15} minutes · single use. The student opens <b>/reset</b> and enters their roll, this code, and a new password.</p>
+            </div>
+            <button type="button" onClick={() => setResetCode(null)} aria-label="Close reset code" className="grid size-8 shrink-0 place-items-center rounded-lg border border-line bg-solid text-lg hover:bg-soft">✕</button>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" onClick={() => navigator.clipboard.writeText(resetCode.code)} className="rounded-xl border border-line bg-solid px-3.5 py-2 text-sm font-semibold text-accent hover:bg-soft">Copy code</button>
+            <a href={`${process.env.NEXT_PUBLIC_BASE_PATH || ""}/reset/`} target="_blank" rel="noopener" className="rounded-xl border border-line bg-solid px-3.5 py-2 text-sm font-semibold text-accent hover:bg-soft">Open /reset</a>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

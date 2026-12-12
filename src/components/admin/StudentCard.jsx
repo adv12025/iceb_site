@@ -29,7 +29,7 @@ export default function StudentCard({ student, onReset, onForceChange, onRole, o
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => onReset()} disabled={busy}
             className="rounded-xl border border-line bg-solid px-3 py-2 text-sm font-semibold text-accent transition hover:bg-accent/10 disabled:cursor-not-allowed disabled:opacity-50">
-            Create reset code
+            {busy ? "Working…" : "Create reset code"}
           </button>
           <button type="button" onClick={() => onForceChange(!mustChange)} disabled={busy}
             className="rounded-xl border border-line bg-solid px-3 py-2 text-sm font-semibold text-accent transition hover:bg-accent/10 disabled:cursor-not-allowed disabled:opacity-50">
