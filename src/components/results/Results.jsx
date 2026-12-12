@@ -115,7 +115,7 @@ export default function Results() {
           </div>
           <button onClick={refresh} disabled={loading || !!savingKey} className="rounded-lg border border-line bg-solid px-3.5 py-2 text-sm font-semibold text-accent transition hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50">{loading ? "Refreshing…" : "Refresh all"}</button>
         </div>
-        <p className="mt-3 text-xs leading-relaxed text-mute">Each subject shows your CT1, CT2 and total marks. Class average and median use only marks students actually saved, and “submitted” is how many students saved that exam. You can see only your own scores; there is no rank, grade or leaderboard.</p>
+        <p className="mt-3 text-xs leading-relaxed text-mute">Each subject shows your CT1, CT2 and total marks. Type a mark and press <b className="text-ink">Save</b> (or Enter); if the box is missing, the CR has closed that exam — tap <b className="text-ink">Refresh all</b> after they open it. Class average and median use only marks students actually saved, and “submitted” is how many students saved that exam. You can see only your own scores; there is no rank, grade or leaderboard.</p>
         {AUTH.demoMode && <p className="mt-2 text-xs text-amber-700 dark:text-amber-300"><b>Demo:</b> marks and windows are saved only in this browser.</p>}
       </div>
 

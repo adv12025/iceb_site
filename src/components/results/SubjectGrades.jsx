@@ -34,6 +34,12 @@ function StageRow({ subject, stage, value, error, saving, onInput, onSave }) {
                 value={value}
                 disabled={saving}
                 onChange={event => onInput(stage.assessment, subject.course, event.target.value)}
+                onKeyDown={event => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    if (changed && !saving) onSave(stage.assessment, subject.course, stage.maximum);
+                  }
+                }}
                 placeholder="—"
                 className="w-20 rounded-lg border border-line bg-solid px-2 py-1.5 text-sm text-ink outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 disabled:opacity-60"
               />
