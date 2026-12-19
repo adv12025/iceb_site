@@ -204,6 +204,37 @@ export default function AssessmentResultsAdmin() {
     return sorted;
   }, [marks, sort, marksByRoll, subjectRow]);
 
+  /* CR-only class position for the inspected subject. Ranks use the saved
+     CT1 + CT2 total only, so an unsaved edit never moves a student until it is
+     saved. Tied totals share a rank (1, 2, 2, 4); rows missing either mark are
+     unranked. Students never receive this number. */
+  const rankByRoll = useMemo(() => {
+    const ranks = new Map();
+    const course = subjectRow?.course;
+    if (!course) return ranks;
+    const totals = [];
+    for (const student of marks) {
+      const inner = marksByRoll.get(student.rollNo);
+      const ct1 = inner?.get(keyFor("CT1", course));
+      const ct2 = inner?.get(keyFor("CT2", course));
+      if (ct1 === undefined || ct2 === undefined) continue;
+      const total = Number(ct1) + Number(ct2);
+      if (!Number.isFinite(total)) continue;
+      totals.push({ rollNo: student.rollNo, total });
+    }
+    totals.sort((a, b) => b.total - a.total || a.rollNo.localeCompare(b.rollNo));
+    let previousTotal = null;
+    let previousRank = 0;
+    totals.forEach((entry, index) => {
+      if (previousTotal === null || entry.total !== previousTotal) {
+        previousTotal = entry.total;
+        previousRank = index + 1;
+      }
+      ranks.set(entry.rollNo, previousRank);
+    });
+    return ranks;
+  }, [marks, marksByRoll, subjectRow]);
+
   const editKey = (roll, assessment) => `${roll}\u0000${assessment}`;
   const savedTextFor = (roll, assessment) => {
     const value = marksByRoll.get(roll)?.get(keyFor(assessment, subjectRow?.course));
@@ -357,7 +388,7 @@ export default function AssessmentResultsAdmin() {
           ))}
         </div>
 
-        <p className="mt-2 text-xs text-mute">Click <b className="text-ink">Roll no.</b>, <b className="text-ink">CT1</b>, <b className="text-ink">CT2</b> or <b className="text-ink">Total</b> to sort; click again to reverse. Rows without that mark stay at the end.</p>
+        <p className="mt-2 text-xs text-mute">Click <b className="text-ink">Roll no.</b>, <b className="text-ink">CT1</b>, <b className="text-ink">CT2</b> or <b className="text-ink">Total</b> to sort; click again to reverse. Rows without that mark stay at the end. <b className="text-ink">Rank</b> is the class position for this subject by saved CT1 + CT2 total; ties share a rank, and students missing either mark are unranked.</p>
 
         {loading && marks.length === 0 ? (
           <p className="mt-4 rounded-xl border border-dashed border-line p-6 text-center text-sm text-mute">Loading student marks…</p>
@@ -365,13 +396,20 @@ export default function AssessmentResultsAdmin() {
           <>
             <p className="mt-3 text-xs text-mute">{subjectRow?.short}: CT1 submitted {countWith("CT1")} · CT2 submitted {countWith("CT2")} · maximum {numberText((configFor("CT1", subjectRow?.course)?.max_score || 0) + (configFor("CT2", subjectRow?.course)?.max_score || 0))} marks.</p>
             <div className="mt-3 max-h-[32rem] overflow-auto rounded-xl border border-line">
-              <table className="w-full min-w-[620px] border-collapse text-sm">
+              <table className="w-full min-w-[700px] border-collapse text-sm">
                 <thead className="sticky top-0 bg-solid">
                   <tr className="text-left text-[11px] uppercase tracking-wide text-mute">
                     {sortHeader("Roll no.", "roll")}
                     {sortHeader("CT1", "CT1", "right")}
                     {sortHeader("CT2", "CT2", "right")}
                     {sortHeader("Total", "total", "right")}
+                    <th
+                      scope="col"
+                      title="Class position for this subject by saved CT1 + CT2 total. Ties share a rank."
+                      className="px-3 py-2 text-right font-semibold"
+                    >
+                      Rank
+                    </th>
                     <th className="px-3 py-2 text-right font-semibold">Save</th>
                   </tr>
                 </thead>
@@ -386,6 +424,7 @@ export default function AssessmentResultsAdmin() {
                     const changed = changedFor(student).length > 0;
                     const rowSaving = busy === `marks:${student.rollNo}`;
                     const rowError = rowErrors[student.rollNo];
+                    const rank = rankByRoll.get(student.rollNo);
                     return (
                       <tr key={student.rollNo} className="border-t border-line">
                         <th scope="row" className="px-3 py-1.5 text-left font-mono text-xs font-semibold text-ink">
@@ -414,6 +453,13 @@ export default function AssessmentResultsAdmin() {
                           );
                         })}
                         <td className="px-3 py-1.5 text-right font-semibold text-ink">{markText(total)}</td>
+                        <td className="px-3 py-1.5 text-right">
+                          {rank === undefined ? (
+                            <span className="text-mute" title="Needs both CT1 and CT2 saved">—</span>
+                          ) : (
+                            <span className="inline-flex min-w-6 justify-center rounded-md bg-soft px-1.5 py-0.5 font-mono text-xs font-bold text-ink" title={`Rank ${rank} in ${subjectRow?.short} by saved total`}>{rank}</span>
+                          )}
+                        </td>
                         <td className="px-3 py-1.5 text-right">
                           <button
                             type="button"
@@ -485,7 +531,7 @@ export default function AssessmentResultsAdmin() {
         </div>
       </section>
 
-      <p className="text-xs leading-relaxed text-mute">Students never see another student&apos;s mark, a rank or a grade. This table is visible only to the active CR.</p>
+      <p className="text-xs leading-relaxed text-mute">Students never see another student&apos;s mark, a rank or a grade. The Rank column is computed here for the CR only and is never sent to the student portal. This table is visible only to the active CR.</p>
     </div>
   );
 }
